@@ -1,0 +1,9 @@
+/** Same API idea as shadcn/ui label, but a plain <label> (no @radix-ui/react-label dependency). */
+import type { ComponentProps } from 'react';
+import { cn } from '@/lib/utils';
+
+function Label({ className, ...props }: ComponentProps<'label'>) {
+  return <label data-slot="label" className={cn('text-sm font-medium leading-none', className)} {...props} />;
+}
+
+export { Label };
