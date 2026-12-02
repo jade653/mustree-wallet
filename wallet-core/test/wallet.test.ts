@@ -50,10 +50,12 @@ const open = () => createWallet({ rpcUrl: RPC, chainId: CHAIN_ID, account: funde
 const rejectsWith = (code: string) => (e: unknown) => e instanceof WalletError && e.code === code;
 
 before(async () => {
-  // Run the bin directly (not through npx) so that kill() reaches the chain process itself.
+  // Run hardhat's JS entry with node (not npx or the .bin shim, which is a shell script that
+  // Windows cannot spawn) so that kill() reaches the chain process itself on every OS.
+  const hardhatCli = createRequire(import.meta.url).resolve('hardhat/internal/cli/bootstrap.js');
   node = spawn(
-    'node_modules/.bin/hardhat',
-    ['node', '--port', String(PORT), '--config', 'test/hardhat.config.cjs'],
+    process.execPath,
+    [hardhatCli, 'node', '--port', String(PORT), '--config', 'test/hardhat.config.cjs'],
     { stdio: 'ignore' },
   );
   for (let i = 0; ; i++) {
