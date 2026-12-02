@@ -23,7 +23,7 @@ const NO_EXTENSION_API = [
 ];
 
 export default defineConfig(
-  { ignores: ['.output/**', '.wxt/**', 'node_modules/**', 'docs/**'] },
+  { ignores: ['.output/**', '.wxt/**', 'node_modules/**', 'docs/**', 'wallet-core/**'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   {
