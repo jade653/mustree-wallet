@@ -2,8 +2,12 @@ import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
 
 // Extension pages may only load files bundled inside the extension.
-// connect-src 'none' makes the browser itself block any network request from the UI.
-// (Next step: the background will need connect-src for RPC; the UI pages should keep 'none'.)
+// MV3 has one CSP for every extension page, the background service worker included, so
+// connect-src must allow the RPC nodes the background calls: any HTTPS node (users can add
+// networks) and the local dev chain. The UI pages still make no requests: lint forbids
+// network APIs in src/, and scripts/check-no-network.mjs checks the built UI files.
+const CONNECT_SRC ="connect-src https: http://127.0.0.1:8545";
+
 const PROD_CSP = [
   "default-src 'self'",
   "script-src 'self'",
@@ -11,7 +15,7 @@ const PROD_CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
-  "connect-src 'none'",
+  CONNECT_SRC,
   "base-uri 'none'",
   "form-action 'none'",
 ].join('; ');
@@ -23,6 +27,8 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   vite: () => ({
     plugins: [tailwindcss()],
+    // wallet-core (imported from ../wallet-core/src) must use this package's viem, not its own copy.
+    resolve: { dedupe: ['viem'] },
     // Chrome supports modulepreload natively; the polyfill would add a fetch() call.
     build: { modulePreload: { polyfill: false } },
   }),
@@ -32,7 +38,8 @@ export default defineConfig({
     default_locale: 'en',
     permissions: ['storage'],
     action: { default_title: 'Demo Wallet' },
-    ...(mode === 'production'
+    // Every build gets the CSP (mode "demo" too); only `wxt` dev mode needs it off for hot reload.
+    ...(mode !== 'development'
       ? { content_security_policy: { extension_pages: PROD_CSP } }
       : {}),
   }),

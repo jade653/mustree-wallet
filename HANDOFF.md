@@ -30,8 +30,8 @@ npm test
 
 | 위치 | 내용 | 상태 |
 | --- | --- | --- |
-| `wallet-core/` | 코인·ERC-20 전송 지갑 본체와 CLI | 동작함. 지금 작업 대상 |
-| `src/`, `public/`, `wxt.config.ts` 등 루트 | 크롬 확장 프로그램 UI 껍데기(가짜 데이터) | 보류. 나중에 `wallet-core`에 연결 |
+| `wallet-core/` | 코인·ERC-20 전송 지갑 본체와 CLI | 동작함 |
+| `src/`, `public/`, `wxt.config.ts` 등 루트 | 크롬 확장 프로그램. background가 `wallet-core/src/wallet.ts`로 실제 전송 | 동작함(테스트넷 전용). 키는 각자 브라우저에 암호화 보관(비수탁) |
 | `docs/screens/` | UI 스크린샷 | 참고용 |
 
 두 부분은 `package.json`이 따로입니다. `wallet-core`만 작업할 때는 루트에서 `npm install`을 할 필요가 없습니다. 각 폴더의 `README.md`에 상세 설명이 있습니다.
@@ -63,9 +63,9 @@ npm test
 
 ## 다음 작업 후보
 
-1. Sepolia에서 코인·토큰 전송 실제 확인 (위 절차)
-2. 키 보관 강화: 비밀번호로 암호화한 키 파일, 또는 AWS KMS 서명
-3. HTTP API로 감싸기 → 기존 UI의 `WalletClient` 보내기 메서드(`reviewSend`, `submitSend`, `getTransactionStatus`)에 연결
+1. Sepolia에서 코인·토큰 전송 실제 확인 (위 절차, 또는 확장 프로그램으로. 루트 README 참고)
+2. CLI 키 보관 강화: 비밀번호로 암호화한 키 파일, 또는 AWS KMS 서명 (확장은 이미 비밀번호 암호화)
+3. ~~UI 연결~~ 완료: HTTP API 대신 확장의 background가 `wallet-core`를 직접 씁니다. 키는 서버가 아니라 이용자 브라우저에 있습니다(비수탁). 회사 운영 지갑을 서버에서 돌릴 계획이면 CLI/서버 쪽은 별도로 진행합니다.
 4. 서버로 돌릴 때: 주소별 논스 직렬화, 거래 기록 저장, 막힌 거래 재전송, 한도·수신 주소 허용 목록
 5. 일반 이용자용 설계: 키를 누가 갖는지(수탁 여부)를 먼저 정합니다. 서버가 이용자 키를 쥐면 수탁형이라 특금법 신고 검토가 필요합니다.
 

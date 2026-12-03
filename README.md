@@ -1,35 +1,79 @@
-# Demo Wallet — EVM 지갑 확장 프로그램 UI 껍데기
+# Demo Wallet — EVM 지갑 확장 프로그램
 
-EVM 체인용 비수탁 지갑 크롬 확장 프로그램(MV3)의 **첫 단계**입니다.
-실제 지갑 로직 없이 화면과 화면 사이 이동만 있고, 데이터는 모두 `MockWalletClient`가 돌려주는 가짜 값입니다.
+EVM 체인용 비수탁 지갑 크롬 확장 프로그램(MV3)입니다. 화면은 첫 단계에서 만든 UI 그대로이고, 이제 background 서비스 워커가 실제 지갑으로 동작합니다.
 
-> 키 보관, 서명, 노드(RPC) 통신, dApp 연결(provider 주입)은 **들어 있지 않습니다.**
-> 암호·지갑 라이브러리(viem, ethers, bip39 등)도 설치하지 않았습니다.
+- 지갑 생성(12단어 복구 구문)·불러오기, 비밀번호 암호화 보관, 잠금·자동 잠금
+- 잔액 조회(코인 + 등록된 ERC-20), 코인·토큰 보내기(수수료 확인 → 서명 → 상태 추적)
+- 전송 검증과 실행은 `wallet-core/src/wallet.ts`를 그대로 씁니다
+
+> **테스트넷 전용입니다.** 기본 네트워크는 Sepolia와 로컬 체인뿐입니다. 키 보관과 background 전체가 검토되기 전에는 실제 자금을 넣지 마세요.
+> dApp 연결(provider 주입)과 사이트 서명 요청, 받은 거래 내역, 법정화폐 시세는 아직 없습니다.
 
 ## 실행 방법
 
 ```bash
 npm install
+(cd wallet-core && npm install)   # 테스트와 로컬 체인용
 npm run build
 ```
 
 크롬에서 `chrome://extensions` → 개발자 모드 켜기 → **압축해제된 확장 프로그램을 로드합니다** → `.output/chrome-mv3` 폴더를 고릅니다.
-설치하면 온보딩 탭이 자동으로 열립니다. 툴바의 Demo Wallet 아이콘을 누르면 팝업이 열립니다.
+설치하면 온보딩 탭이 자동으로 열립니다. 새 지갑을 만들거나 복구 구문을 불러온 뒤, 툴바 아이콘으로 팝업을 엽니다.
+코드를 고친 뒤에는 다시 빌드하고 확장 프로그램 카드의 새로고침 버튼을 누르세요.
 
-- 잠금 해제 비밀번호(데모): `demo1234`
-- 개발 도구: 팝업의 잠금 화면 아래 "개발 도구" 링크, 또는 설정 → 개발 도구 (`popup.html#/dev`)
+### 로컬 체인에서 써 보기 (테스트 코인 없이 바로)
+
+```bash
+cd wallet-core
+npm run devchain -- <팝업의 받기 화면에 보이는 내 주소>
+```
+
+127.0.0.1:8545에 로컬 체인을 띄우고 내 주소로 10 ETH와 500 TST를 보냅니다. 팝업에서 네트워크를 **Local chain (8545)** 으로 바꾸면 잔액이 보이고, 아무 주소로나 보내 볼 수 있습니다. Ctrl+C로 끄면 체인 내용이 모두 사라집니다. 그 체인에서 보낸 기록은 확장에 "대기 중"으로 남았다가 10분 뒤 "네트워크에서 사라짐"으로 바뀝니다.
+
+### Sepolia에서 써 보기
+
+Sepolia faucet에서 테스트 ETH를 받아 내 주소로 보내면 됩니다. 테스트 USDC는 Circle faucet(faucet.circle.com)에서 받을 수 있습니다. 기본 RPC는 공개 노드(publicnode)라 느리거나 끊길 수 있습니다.
+
+### 데모 모드 (가짜 데이터)
+
+`npm run build:demo`로 빌드하면 예전처럼 `MockWalletClient`의 가짜 데이터로 동작합니다(잠금 해제 비밀번호 `demo1234`, 개발 도구 `popup.html#/dev`). 실제 지갑 빌드에서는 개발 도구가 보이지 않습니다.
 
 | 명령 | 하는 일 |
 | --- | --- |
 | `npm run dev` | WXT 개발 서버 (자동 새로고침) |
-| `npm run build` | 프로덕션 빌드 → `.output/chrome-mv3` |
+| `npm run build` | 실제 지갑 빌드 → `.output/chrome-mv3` |
+| `npm run build:demo` | 가짜 데이터(mock) 빌드 |
 | `npm run typecheck` | TypeScript 타입 검사 |
 | `npm run lint` | ESLint (보안 규칙 포함, 아래 참고) |
-| `npm run check:network` | 소스와 빌드 결과에 외부 요청이 없는지 검사 (빌드 후 실행) |
-| `npm run check` | 위 네 가지를 차례로 실행 |
-| `npm run screens` | 빌드된 확장 프로그램을 Chromium에 올려 모든 화면을 클릭으로 돌고 `docs/screens/`에 스크린샷 저장. 콘솔 오류가 있거나 영어 모드에 한국어가 남아 있으면 실패 |
+| `npm test` | `wallet-core` 테스트 + background 지갑 테스트 (로컬 체인을 띄워 실제 전송) |
+| `npm run check:network` | UI 페이지가 외부 요청을 못 하는지 검사 (빌드 후 실행). RPC는 background만 |
+| `npm run check` | typecheck, lint, build, check:network를 차례로 실행 |
+| `npm run screens` | 데모 빌드를 Chromium에 올려 모든 화면을 클릭으로 돌고 `docs/screens/`에 스크린샷 저장 |
 
 `npm run screens`는 Playwright와 Chromium이 따로 설치되어 있어야 합니다(프로젝트 의존성에는 일부러 넣지 않았습니다).
+
+## 지갑 본체 (background)
+
+| 파일 | 내용 |
+| --- | --- |
+| `src/entrypoints/background.ts` | 서비스 워커. 확장 자기 페이지에서 온 메시지만 받아 지갑에 넘김 |
+| `src/background/service.ts` | `WalletService` — `WalletClient` 인터페이스를 실제로 구현 |
+| `src/background/vault.ts` | 복구 구문 암호화(PBKDF2-SHA256 60만 회 + AES-256-GCM, Web Crypto) |
+| `src/background/networks.ts` | 기본 네트워크(Sepolia, 로컬 체인)와 네트워크별 토큰 목록 |
+| `src/wallet/messages.ts` | UI ↔ background 메시지 형식. 화면 쪽 `WalletClient`는 메서드마다 메시지 하나 |
+
+**키 보관 방식**
+- 새 지갑은 `@scure/bip39`로 12단어(128비트) 복구 구문을 만들고, 계정은 표준 경로 `m/44'/60'/0'/0/0`으로 만듭니다. MetaMask 등 다른 지갑에 같은 구문을 넣으면 같은 주소가 나옵니다.
+- 디스크(`storage.local`)에는 **비밀번호로 암호화한 구문만** 저장합니다. 비밀번호 자체는 어디에도 저장하지 않습니다. 비밀번호가 틀리면 AES-GCM 복호화가 실패하는 것으로 알아냅니다.
+- 잠금 해제 중에는 비밀번호에서 만든 AES 키를 `storage.session`(메모리 전용, 브라우저를 닫으면 사라짐, 확장 페이지만 접근)에 둡니다. 서비스 워커가 쉬었다 다시 떠도 다시 묻지 않기 위해서입니다. 잠금·자동 잠금(마지막 사용 후 설정 시간)·브라우저 종료 때 지웁니다.
+- 구문은 서명할 때와 "복구 구문 보기"(비밀번호 재입력) 때만 복호화하고, 서명용 지갑은 전송 한 번마다 만들고 버립니다.
+- 새 지갑 만들기 중(백업 확인 전)의 구문은 `storage.session`에만 있고, 확인이 끝나야 디스크에 암호화본이 저장됩니다.
+- 지갑이 이미 있으면 새로 만들기·불러오기를 거부합니다(덮어쓰면 키를 잃기 때문). 지갑을 지우려면 확장 프로그램을 삭제하세요.
+
+**네트워크 경계**
+- MV3는 모든 확장 페이지에 CSP가 하나라서 `connect-src https: http://127.0.0.1:8545`로 열었습니다(사용자가 HTTPS 네트워크를 추가할 수 있으므로).
+- 대신 UI 페이지는 여전히 요청하지 않습니다. lint가 소스에서 네트워크 API를 막고, `check:network`가 빌드된 UI 파일(팝업·온보딩)에 네트워크 코드와 실제 호스트가 없는지 검사합니다. viem은 `background.js`에만 들어갑니다.
+- `host_permissions`, 콘텐츠 스크립트, `externally_connectable`이 없어서 웹사이트는 background에 메시지를 보낼 수 없습니다. RPC 노드는 CORS를 허용하는 노드여야 합니다(publicnode, hardhat 모두 허용).
 
 ## 폴더 구조
 
@@ -38,15 +82,17 @@ src/
 ├─ entrypoints/            WXT 진입점
 │  ├─ popup/               팝업 (360×600) — PopupApp.tsx에 라우트 표
 │  ├─ onboarding/          전체 탭 온보딩 — OnboardingApp.tsx
-│  └─ background.ts        설치 시 온보딩 탭 열기만 함 (다음 단계의 지갑 본체 자리)
-├─ app/AppProviders.tsx    ★ 구성 루트: 어떤 WalletClient를 쓸지 여기서 정함
+│  └─ background.ts        ★ 지갑 서비스 워커 (메시지 수신, 저장소 연결)
+├─ background/             ★ 지갑 본체: service.ts, vault.ts, networks.ts (브라우저 API 없이 순수 TS)
+├─ app/AppProviders.tsx    ★ 구성 루트: 실제 지갑(메시지) 또는 mock(데모 빌드)을 고름
 ├─ wallet/
 │  ├─ client.ts            ★ WalletClient 인터페이스
+│  ├─ messages.ts          UI ↔ background 메시지 형식
 │  ├─ types.ts             화면과 클라이언트가 주고받는 데이터 모양
 │  ├─ errors.ts            WalletError (코드만, 입력값 없음)
 │  ├─ context.tsx          useWalletClient(), useDevControls()
 │  └─ mock/                MockWalletClient, 가짜 데이터, mock dApp 요청, 개발 도구 인터페이스
-├─ platform/               ★ chrome.* / browser.* 를 쓰는 유일한 곳 (탭 열기, 창 닫기, 복사, 설정 저장소)
+├─ platform/               ★ UI에서 chrome.* / browser.* 를 쓰는 유일한 곳 (탭 열기, 창 닫기, 복사, 설정 저장소, background로 메시지)
 ├─ i18n/                   ko.ts(기준), en.ts(같은 모양이어야 타입 검사 통과), provider
 ├─ router/                 작은 hash 라우터
 ├─ components/
@@ -81,15 +127,14 @@ docs/screens/              스크린샷 (ko 전체, en 일부)
 - **오류에는 입력값이 들어가지 않습니다.** `WalletError`는 코드와 개발용 메시지만 가집니다.
 - Permit 같은 서명은 `type: 'permit'` 요청으로 오고, 거래와 같은 `TransactionReview`를 담고 있어서 "토큰 승인"으로 그려집니다.
 
-## 다음 단계에서 바꿔 끼울 지점
+## 다음 단계
 
-1. **`src/app/AppProviders.tsx`** — `new MockWalletClient(...)`를 백그라운드와 메시지를 주고받는 클라이언트(예: `BackgroundWalletClient`)로 바꾸고 `dev={null}`을 넘깁니다. 화면 코드는 바꿀 필요가 없습니다.
-2. **`src/platform/`** — 메시지 전송(`runtime.sendMessage`/포트)을 여기에 추가합니다. 화면에서 `chrome.*`를 직접 부르지 않는 규칙은 lint가 막습니다.
-3. **`src/entrypoints/background.ts`** — 지갑 본체(볼트 암호화, 서명, RPC, 요청 큐, 거래 해석)를 둡니다.
-4. **`wxt.config.ts`의 CSP** — 지금은 `connect-src 'none'`이라 확장 페이지 전체가 어떤 요청도 못 보냅니다. 백그라운드가 RPC를 부르게 되면 그 주소만 열어 주고, UI 페이지는 계속 막아 두는 구성을 검토하세요.
-5. **dApp 요청 창** — 지금은 팝업 안의 `/approval` 화면입니다. 실제로는 사이트가 요청할 때 백그라운드가 별도 팝업 창으로 이 화면을 엽니다.
-6. **`/dev` 화면과 `src/wallet/mock/`** — 실제 클라이언트로 바꾸면 `useDevControls()`가 `null`이 되어 개발 도구 링크가 사라집니다. 출시 빌드에서는 라우트와 mock 폴더를 빼면 됩니다.
-7. 콘텐츠 스크립트 / provider 주입 — 이번 단계에는 없습니다. 추가하면 `check-no-network`의 manifest 검사(`content_scripts` 금지)를 함께 고쳐야 합니다.
+1. **dApp 연결** — 콘텐츠 스크립트로 provider를 주입하고, 사이트 요청을 background의 요청 큐(`getPendingRequests`)에 넣어 별도 팝업 창의 `/approval` 화면을 엽니다. 추가하면 `check-no-network`의 manifest 검사(`content_scripts` 금지)를 함께 고쳐야 합니다.
+2. **받은 거래 내역** — 지금 활동 목록은 이 지갑에서 보낸 것만 보여 줍니다. 받은 것까지 보려면 인덱서(익스플로러 API 등)가 필요합니다.
+3. **시세** — 법정화폐 가격이 없어 테스트넷이 아닌 네트워크의 총액은 $0.00으로 나옵니다.
+4. **계정 추가** — 지금은 구문 하나에 계정 하나(인덱스 0)입니다. `WalletClient`에 계정 추가 메서드를 넣고 다음 인덱스로 만들면 됩니다.
+5. **토큰 추가** — 토큰은 `src/background/networks.ts`의 목록에 있는 것만 보입니다.
+6. **출시 전** — mock 폴더와 `/dev` 라우트를 실제 빌드에서 빼고, 키 보관과 background를 보안 검토합니다.
 
 ## 화면 목록과 경로
 
@@ -122,12 +167,13 @@ docs/screens/              스크린샷 (ko 전체, en 일부)
 
 ## 보안 규칙을 어떻게 지켰는지
 
-- **가짜 복구 구문**: `demo sample phrase only never store real funds with these fake words`. BIP-39 단어 목록에 없는 단어("demo", "phrase" 등)가 섞여 있어 실제 지갑으로 불러올 수 없습니다. 보여 주는 곳마다 "데모 데이터" 표시가 있습니다.
-- **입력값을 저장하지 않음**: mock은 비밀번호·복구 구문의 형식만 보고 버립니다. 설정 저장소(`browser.storage.local`)에는 언어, 자동 잠금, 선택 계정/네트워크, 직접 추가한 네트워크, 연결 사이트만 저장합니다.
+- **키 보관**: 위 "지갑 본체" 참고. 디스크에는 암호화한 구문, 주소, 선택 계정·네트워크, 추가한 네트워크, 설정, 보낸 거래 기록만 있습니다. background 테스트가 생성 후 저장소에 구문(연속한 두 단어라도)과 비밀번호가 없는지 확인합니다.
+- **데모 빌드의 가짜 복구 구문**: `demo sample phrase only never store real funds with these fake words`. BIP-39 단어 목록에 없는 단어("demo", "phrase" 등)가 섞여 있어 실제 지갑으로 불러올 수 없습니다. 보여 주는 곳마다 "데모 데이터" 표시가 있습니다.
+- **mock은 입력값을 저장하지 않음**: mock은 비밀번호·복구 구문의 형식만 보고 버립니다.
 - **복구 구문 입력 칸**: 단어마다 칸을 나누고, 기본으로 `type="password"`(세션 복원에 저장되지 않음), `autocomplete/autocorrect/autocapitalize="off"`, `spellcheck=false`, 비밀번호 관리자 무시 속성을 붙였습니다. 붙여 넣으면 칸에 나눠 채웁니다. 입력값은 컴포넌트 상태에만 있고 URL에 들어가지 않습니다.
 - **lint로 강제**(`eslint.config.js`): 모든 코드에서 `console.*`, `localStorage`/`sessionStorage`/`indexedDB`, `fetch`/`XMLHttpRequest`/`WebSocket`/`EventSource`/`sendBeacon` 금지. `src/platform`과 `background.ts` 밖에서는 `chrome`/`browser` 사용과 `wxt/browser` import 금지.
-- **외부 요청 없음**: 빌드 CSP에 `connect-src 'none'`, `img-src 'self' data:`, `font-src 'self'`를 넣어 브라우저가 직접 막습니다. 폰트는 시스템 폰트, 아이콘은 번들된 lucide, 토큰·사이트 아이콘은 글자 아바타(원격 이미지 없음). `npm run check:network`가 소스·빌드·manifest를 검사합니다. 빌드에 남는 URL 문자열은 SVG 네임스페이스(w3.org), React 오류 안내 링크(react.dev), Tailwind 라이선스 주석뿐이며 요청되지 않습니다.
-- **mock 데이터의 URL**은 모두 예약된 이름(`*.example`, `example.com/org/net`)만 씁니다.
+- **UI는 외부 요청 없음**: 빌드 CSP의 `img-src 'self' data:`, `font-src 'self'`로 원격 이미지·폰트를 막습니다. `connect-src`는 background의 RPC 때문에 HTTPS와 로컬 체인만 엽니다(위 "네트워크 경계"). 폰트는 시스템 폰트, 아이콘은 번들된 lucide, 토큰·사이트 아이콘은 글자 아바타(원격 이미지 없음). `npm run check:network`가 소스·빌드된 UI 파일·manifest를 검사합니다. UI 빌드에 남는 URL 문자열은 SVG 네임스페이스(w3.org), React 오류 안내 링크(react.dev), Tailwind 라이선스 주석뿐이며 요청되지 않습니다.
+- **소스의 URL**은 예약된 이름(`*.example`, `example.com/org/net`)만 씁니다. 예외는 `src/background`의 RPC·익스플로러 주소(publicnode, sepolia.etherscan.io, 127.0.0.1)뿐이고, 검사 스크립트가 이 목록을 고정해 둡니다.
 
 ## 추가한 패키지와 이유
 
@@ -141,6 +187,8 @@ docs/screens/              스크린샷 (ko 전체, en 일부)
 | `class-variance-authority`, `clsx`, `tailwind-merge` | shadcn/ui 방식 부품의 변형 클래스와 클래스 병합 |
 | `lucide-react` | 아이콘을 번들에 포함 (외부 요청 없음) |
 | `uqr` | 받기 화면 QR 코드를 로컬에서 생성 (의존성 없음, MIT) |
+| `viem` 2.58.0 | RPC, 서명, 계정 파생 (`wallet-core`와 같은 버전. 빌드는 한 벌만 번들) |
+| `@scure/bip39` 1.6.0 | 복구 구문 생성·검증(체크섬). viem이 이미 쓰는 같은 버전 |
 | `typescript` | 타입 검사. typescript-eslint가 아직 TS 7을 지원하지 않아 6.0.3 사용 |
 | `eslint`, `@eslint/js`, `typescript-eslint`, `eslint-plugin-react-hooks`, `globals` | 린트와 위 보안 규칙 강제 |
 
@@ -148,13 +196,13 @@ docs/screens/              스크린샷 (ko 전체, en 일부)
 
 ## 가정
 
-- **잠금 해제 비밀번호는 `demo1234`로 고정**입니다. 온보딩에서 정한 비밀번호는 저장하지 않기 때문입니다. 화면에 데모 힌트로 표시됩니다.
-- **잠금 상태는 팝업을 열 때마다 초기화**됩니다(mock은 팝업 안에서만 살아 있음). 실제 지갑에서는 백그라운드가 자동 잠금 시간까지 잠금 해제 상태를 유지합니다. 자동 잠금은 값만 저장합니다.
-- **대기 중인 dApp 요청은 메모리에만** 있어 팝업을 닫으면 사라집니다. `/dev`에서 다시 띄우면 됩니다.
-- 비수탁 지갑의 기본 동작을 따라, 설치 직후에는 "지갑 없음" 상태로 시작하고 온보딩 탭이 열립니다. `/dev`의 "지갑 있는 상태로 초기화"로 바로 건너뛸 수 있습니다.
+- **잠금 해제**: 실제 빌드는 온보딩에서 정한 비밀번호(8자 이상)로 풉니다. 지갑을 만들거나 불러오면 바로 잠금이 풀린 상태가 되고, 자동 잠금 시간(기본 15분) 동안 쓰지 않으면 잠깁니다. 데모 빌드는 `demo1234`로 고정이고 팝업을 열 때마다 잠깁니다.
+- **보내기 확인 화면의 수수료는 최대값**입니다(가스 한도 × 최대 가스 가격). 실제로 나가는 수수료는 보통 더 적습니다.
+- **대기 중인 dApp 요청**: 실제 빌드에서는 늘 비어 있습니다(provider 없음). 데모 빌드에서는 메모리에만 있어 팝업을 닫으면 사라집니다.
+- 비수탁 지갑의 기본 동작을 따라, 설치 직후에는 "지갑 없음" 상태로 시작하고 온보딩 탭이 열립니다.
 - 언어 기본값은 브라우저 언어(한국어면 ko, 아니면 en). 팝업과 온보딩 탭은 따로 떠 있는 페이지라서, 한쪽에서 언어를 바꾸면 다른 쪽은 새로고침해야 바뀝니다.
-- 주소 검증은 `0x`+40자리 16진수 형식만 봅니다. 체크섬(EIP-55)은 keccak이 필요해 실제 지갑 단계에서 넣습니다.
-- 금액은 mock이 작은 수만 쓰므로 `Number`로 표시합니다. 실제 단계에서는 bigint 단위로 바꿔야 합니다.
+- 화면은 주소를 `0x`+40자리 16진수 형식만 보고, background(wallet-core)가 EIP-55 체크섬과 0 주소를 다시 검사합니다.
+- 금액 계산과 검증은 background가 bigint로 합니다. 화면 표시는 아직 `Number`로 소수 6자리까지 반올림하므로 아주 큰 값이나 긴 소수는 표시만 근사치입니다.
 - 체인 추가 요청은 경고 대신 "RPC 주소를 확인하세요" 안내로 표시했습니다(거래 승인의 재확인 규칙은 거래·서명에만 적용).
 - 일반 전송에서 처음 보는 주소는 경고가 아니라 상대 주소 섹션의 "처음 보는 주소" 배지로 표시합니다(경고가 너무 많으면 사람들이 경고를 무시하게 되기 때문).
 - 디자인: 색은 자체 청록색, 라이트·다크(시스템 설정 따름) 지원, 다른 지갑의 이름·로고·색은 쓰지 않았습니다.

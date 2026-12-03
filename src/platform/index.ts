@@ -22,6 +22,11 @@ export interface Platform {
    * Never put passwords, recovery phrases or anything the user typed here.
    */
   preferenceStore: KeyValueStore;
+  /**
+   * Sends one message to the background wallet and resolves with its answer.
+   * null outside the extension (e.g. a plain dev page), where only the mock can run.
+   */
+  sendToBackground: ((message: unknown) => Promise<unknown>) | null;
 }
 
 const hasExtensionApi = (): boolean => {
@@ -79,5 +84,6 @@ export function createPlatform(): Platform {
       await navigator.clipboard.writeText(text);
     },
     preferenceStore: inExtension ? createExtensionStore() : createMemoryStore(),
+    sendToBackground: inExtension ? (message) => browser.runtime.sendMessage(message) : null,
   };
 }

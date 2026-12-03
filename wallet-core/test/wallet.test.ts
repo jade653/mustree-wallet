@@ -1,72 +1,30 @@
 import assert from 'node:assert/strict';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import type { ChildProcess } from 'node:child_process';
 import { after, before, test } from 'node:test';
-import { createPublicClient, createWalletClient, erc20Abi, http, type Address } from 'viem';
+import { createPublicClient, erc20Abi, http, type Address } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { createWallet, WalletError } from '../src/wallet.ts';
+import { deployTestToken, FUNDED_KEY, LOCAL_CHAIN_ID, startLocalChain } from './local-chain.ts';
 
 const PORT = 8599;
 const RPC = `http://127.0.0.1:${PORT}`;
-const CHAIN_ID = 31337;
-// Hardhat's well-known first test account. Never holds real funds.
-const FUNDED_KEY = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
 const funded = privateKeyToAccount(FUNDED_KEY);
 const stranger = privateKeyToAccount(generatePrivateKey()).address;
 
 const publicClient = createPublicClient({ transport: http(RPC) });
 let node: ChildProcess;
 
-async function deployToken(noReturn: boolean): Promise<Address> {
-  const solc = createRequire(import.meta.url)('solc');
-  const source = readFileSync(new URL('./TestToken.sol', import.meta.url), 'utf8');
-  const output = JSON.parse(
-    solc.compile(
-      JSON.stringify({
-        language: 'Solidity',
-        sources: { 'TestToken.sol': { content: source } },
-        settings: { outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } } },
-      }),
-    ),
-  );
-  const contract = output.contracts['TestToken.sol'].TestToken;
-  const deployer = createWalletClient({ account: funded, transport: http(RPC) });
-  const hash = await deployer.deployContract({
-    abi: contract.abi,
-    bytecode: `0x${contract.evm.bytecode.object}`,
-    args: [noReturn],
-    chain: null,
-  });
-  const receipt = await publicClient.waitForTransactionReceipt({ hash });
-  return receipt.contractAddress!;
-}
+const deployToken = (noReturn: boolean) => deployTestToken(RPC, noReturn);
 
 const tokenBalance = (token: Address, owner: Address) =>
   publicClient.readContract({ address: token, abi: erc20Abi, functionName: 'balanceOf', args: [owner] });
 
-const open = () => createWallet({ rpcUrl: RPC, chainId: CHAIN_ID, account: funded });
+const open = () => createWallet({ rpcUrl: RPC, chainId: LOCAL_CHAIN_ID, account: funded });
 
 const rejectsWith = (code: string) => (e: unknown) => e instanceof WalletError && e.code === code;
 
 before(async () => {
-  // Run hardhat's JS entry with node (not npx or the .bin shim, which is a shell script that
-  // Windows cannot spawn) so that kill() reaches the chain process itself on every OS.
-  const hardhatCli = createRequire(import.meta.url).resolve('hardhat/internal/cli/bootstrap.js');
-  node = spawn(
-    process.execPath,
-    [hardhatCli, 'node', '--port', String(PORT), '--config', 'test/hardhat.config.cjs'],
-    { stdio: 'ignore' },
-  );
-  for (let i = 0; ; i++) {
-    try {
-      await publicClient.getChainId();
-      break;
-    } catch {
-      if (i > 150) throw new Error('local chain did not start');
-      await new Promise((r) => setTimeout(r, 200));
-    }
-  }
+  node = await startLocalChain(PORT);
 });
 
 after(() => {
@@ -131,4 +89,41 @@ test('rejects bad input before anything is sent', async () => {
 test('cannot spend the whole balance without leaving room for the fee', async () => {
   const wallet = await open();
   await assert.rejects(wallet.sendCoin(stranger, await wallet.getBalance()), rejectsWith('INSUFFICIENT_FUNDS'));
+  await assert.rejects(wallet.quoteCoin(stranger, await wallet.getBalance()), rejectsWith('INSUFFICIENT_FUNDS'));
+});
+
+test('quotes a fee without sending anything', async () => {
+  const token = await deployToken(false);
+  const wallet = await open();
+  const nonceBefore = await publicClient.getTransactionCount({ address: funded.address });
+
+  const coin = await wallet.quoteCoin(stranger, '0.1');
+  const tokenQuote = await wallet.quoteToken(token, stranger, '5');
+  assert.ok(Number(coin.maxFee) > 0, coin.maxFee);
+  assert.ok(Number(tokenQuote.maxFee) > Number(coin.maxFee), 'a token transfer needs more gas');
+  await assert.rejects(wallet.quoteToken(token, stranger, '1000.000001'), rejectsWith('INSUFFICIENT_FUNDS'));
+
+  assert.equal(await publicClient.getTransactionCount({ address: funded.address }), nonceBefore);
+});
+
+test('a token send needs native coin for the fee', async () => {
+  const token = await deployToken(false);
+  const funder = await open();
+  // A fresh account holding tokens but no native coin.
+  const empty = privateKeyToAccount(generatePrivateKey());
+  await funder.waitForTx(await funder.sendToken(token, empty.address, '10'));
+  const wallet = await createWallet({ rpcUrl: RPC, chainId: LOCAL_CHAIN_ID, account: empty });
+  await assert.rejects(wallet.quoteToken(token, stranger, '1'), rejectsWith('INSUFFICIENT_FUNDS'));
+});
+
+test('checks where a transaction stands without waiting', async () => {
+  const wallet = await open();
+  const hash = await wallet.sendCoin(stranger, '0.01');
+  await wallet.waitForTx(hash);
+  const check = await wallet.checkTx(hash);
+  assert.equal(check.state, 'done');
+  assert.equal(check.state === 'done' && check.status, 'success');
+
+  const nobody = `0x${'ab'.repeat(32)}` as const;
+  assert.deepEqual(await wallet.checkTx(nobody), { state: 'unknown' });
 });

@@ -7,7 +7,9 @@
   "scripts": {
     "wallet": "tsx src/cli.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test test/*.test.ts"
+    "test": "tsx --test test/*.test.ts",
+    "test:extension": "tsx --test test/extension/*.test.ts",
+    "devchain": "tsx scripts/devchain.ts"
   },
   "dependencies": {
     "viem": "2.58.0"
