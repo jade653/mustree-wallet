@@ -1,47 +1,17 @@
 {
-  "name": "demo-wallet",
+  "name": "mustree-wallet",
   "version": "0.0.1",
   "private": true,
-  "description": "Demo Wallet - EVM wallet browser extension (testnet use only)",
-  "type": "module",
+  "description": "Mustree wallet: non-custodial EVM wallet logic (packages/wallet-core) and the apps that use it",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "dev": "wxt",
-    "build": "wxt build",
-    "build:demo": "wxt build --mode demo",
-    "zip": "wxt zip",
-    "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
-    "test": "npm --prefix wallet-core test && npm --prefix wallet-core run test:extension",
-    "check:network": "node scripts/check-no-network.mjs",
-    "check": "npm run typecheck && npm run lint && npm run build && npm run check:network",
-    "screens": "npm run build:demo && node scripts/capture-screens.cjs",
-    "postinstall": "wxt prepare"
-  },
-  "dependencies": {
-    "@radix-ui/react-dialog": "1.3.1",
-    "@radix-ui/react-slot": "1.5.0",
-    "@scure/bip39": "1.6.0",
-    "class-variance-authority": "0.7.1",
-    "clsx": "2.1.1",
-    "lucide-react": "1.71.0",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "tailwind-merge": "3.7.0",
-    "uqr": "0.1.3",
-    "viem": "2.58.0"
-  },
-  "devDependencies": {
-    "@eslint/js": "10.0.1",
-    "@tailwindcss/vite": "4.3.5",
-    "@types/react": "19.3.0",
-    "@types/react-dom": "19.3.0",
-    "@wxt-dev/module-react": "1.2.2",
-    "eslint": "10.14.0",
-    "eslint-plugin-react-hooks": "7.1.1",
-    "globals": "17.14.0",
-    "tailwindcss": "4.3.5",
-    "typescript": "6.0.3",
-    "typescript-eslint": "8.72.2",
-    "wxt": "0.21.5"
+    "test": "npm run test --workspace @mustree/wallet-core",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "check": "npm run typecheck --workspace @mustree/wallet-core && npm run check --workspace @mustree/wallet-extension",
+    "build": "npm run build --workspace @mustree/wallet-extension",
+    "devchain": "npm run devchain --workspace @mustree/wallet-core --"
   }
 }

@@ -1,0 +1,30 @@
+{
+  "name": "@mustree/wallet-core",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Non-custodial EVM wallet logic: keys, encrypted vault, signing, coin and ERC-20 transfers, and the WalletClient contract UIs use (no UI)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mock": "./src/mock/index.ts",
+    "./service": "./src/service/index.ts",
+    "./chain": "./src/chain.ts"
+  },
+  "scripts": {
+    "wallet": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts",
+    "devchain": "tsx scripts/devchain.ts"
+  },
+  "dependencies": {
+    "@scure/bip39": "1.6.0",
+    "viem": "2.58.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "hardhat": "2.29.2",
+    "solc": "0.8.39",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3"
+  }
+}

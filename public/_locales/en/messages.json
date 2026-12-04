@@ -1,4 +1,0 @@
-{
-  "extName": { "message": "Demo Wallet" },
-  "extDescription": { "message": "UI demo of a self-custody wallet for EVM chains. No real wallet logic." }
-}
