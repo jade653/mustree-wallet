@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "Mustree 지갑",
+    "slug": "mustree-wallet",
+    "version": "0.0.1",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#17171C",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#17171C"
+    },
+    "ios": {
+      "bundleIdentifier": "kr.mustree.wallet",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "kr.mustree.wallet",
+      "adaptiveIcon": {
+        "backgroundColor": "#17171C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": ["expo-font", "expo-localization", "react-native-quick-crypto"]
+  }
+}

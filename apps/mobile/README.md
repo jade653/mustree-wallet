@@ -61,3 +61,19 @@ Chrome extension에 같은 기능이 다 있습니다. 화면 목록은 [`apps/e
 - **오류는 코드로 옵니다**(`WalletError.code`, 예: `WRONG_PASSWORD`). 화면이 코드를 보고 문구를 고릅니다. 목록: [`errors.ts`](../../packages/wallet-core/src/errors.ts).
 - 비밀번호·12단어를 저장하거나 로그·분석 도구·서버로 보내지 않습니다.
 - `WalletClient`에서 바꾸거나 더하고 싶은 게 있으면 지갑 담당에게 먼저 말해 주세요.
+
+## 폰에서 실행
+
+진짜 지갑은 12단어를 암호화할 때 Web Crypto(`crypto.subtle`)를 씁니다. 폰에는 이게 없어서 `react-native-quick-crypto`(네이티브, MetaMask 모바일도 사용)로 채웁니다([`webCrypto.native.ts`](src/wallet/webCrypto.native.ts)). 네이티브 모듈이라 **Expo Go에는 없고, 이 앱을 직접 빌드한 개발 빌드**에서만 진짜 지갑이 열립니다.
+
+| 실행 | 명령 | 지갑 |
+| --- | --- | --- |
+| 웹 | `npm run web` | 진짜 (브라우저의 Web Crypto) |
+| Android 개발 빌드 | `npm run android` (Android Studio·SDK 필요) | 진짜 |
+| iOS 개발 빌드 | `npm run ios` (Mac·Xcode 필요) | 진짜 |
+| 개발 빌드 설치 후 | `npm start` → 폰의 개발 빌드 앱으로 연결 | 진짜 |
+| Expo Go | `npm run start:go` | 데모 (demo1234) |
+
+- 개발 빌드는 네이티브 패키지를 더하거나 바꿀 때만 다시 빌드합니다. 화면 코드는 `npm start`로 바로 반영됩니다.
+- `android/`, `ios/` 폴더는 빌드할 때 만들어지는 것이라 커밋하지 않습니다.
+- 앱 ID는 `kr.mustree.wallet`(Android `package`, iOS `bundleIdentifier`)입니다. 스토어에 올린 뒤에는 바꿀 수 없으니, 다른 ID를 쓰려면 그 전에 [`app.json`](app.json)에서 바꿉니다.
