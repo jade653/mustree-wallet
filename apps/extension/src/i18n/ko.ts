@@ -99,6 +99,9 @@ export const ko = {
       importedTitle: '지갑을 불러왔습니다',
       desc: '브라우저 도구 모음에서 Mustree Wallet 아이콘을 눌러 지갑을 여세요.',
       closeTab: '이 탭 닫기',
+      searching: '이 복구 구문으로 쓰던 계정을 찾고 있습니다…',
+      found: (n: number) => `쓰던 계정 ${n}개를 찾아 함께 불러왔습니다.`,
+      searchIncomplete: '네트워크에 연결하지 못해 계정을 다 찾지 못했을 수 있습니다. 홈의 계정 선택에서 계정을 추가할 수 있습니다.',
     },
     import: {
       title: '복구 구문 입력',
@@ -130,6 +133,7 @@ export const ko = {
     settings: '설정',
     lock: '잠그기',
     chooseAccount: '계정 선택',
+    addAccount: '계정 추가',
     chooseNetwork: '네트워크 선택',
     pendingRequests: (n: number) => `처리할 요청 ${n}개`,
     noPrice: '시세 없음',

@@ -97,6 +97,9 @@ export const en: Messages = {
       importedTitle: 'Your wallet was imported',
       desc: 'Click the Mustree Wallet icon in the browser toolbar to open your wallet.',
       closeTab: 'Close this tab',
+      searching: 'Looking for accounts this recovery phrase already used…',
+      found: (n: number) => `Found and imported ${n} more used ${n === 1 ? 'account' : 'accounts'}.`,
+      searchIncomplete: "Couldn't reach a network, so some accounts may be missing. You can add accounts from Choose account on the home screen.",
     },
     import: {
       title: 'Enter recovery phrase',
@@ -128,6 +131,7 @@ export const en: Messages = {
     settings: 'Settings',
     lock: 'Lock',
     chooseAccount: 'Choose account',
+    addAccount: 'Add account',
     chooseNetwork: 'Choose network',
     pendingRequests: (n) => `${n} pending request${n === 1 ? '' : 's'}`,
     noPrice: 'No price',

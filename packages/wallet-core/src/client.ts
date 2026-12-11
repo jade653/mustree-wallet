@@ -1,4 +1,6 @@
 import type {
+  Account,
+  AccountDiscovery,
   AccountsState,
   ActivityList,
   AddNetworkInput,
@@ -61,6 +63,19 @@ export interface WalletClient {
   // --- Accounts and networks -------------------------------------------------
   getAccounts(): Promise<AccountsState>;
   selectAccount(accountId: string): Promise<void>;
+  /**
+   * Adds the next account from the recovery phrase (BIP-44 m/44'/60'/0'/0/n, the same order as
+   * MetaMask) and selects it. Throws LOCKED.
+   */
+  addAccount(): Promise<Account>;
+  /**
+   * Looks for accounts already used with this recovery phrase and adds them, the way wallets do
+   * after importing a phrase. Checks the next addresses in order on the built-in main networks
+   * and stops at the first one with no history (no sent transaction, coin or known token).
+   * Does not change the selected account. Network failures do not throw: they make
+   * `complete` false. Throws LOCKED.
+   */
+  discoverAccounts(): Promise<AccountDiscovery>;
   getNetworks(): Promise<NetworksState>;
   selectNetwork(chainId: number): Promise<void>;
   /** Throws INVALID_INPUT (e.g. duplicate chain id). */

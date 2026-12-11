@@ -38,6 +38,17 @@ export interface AccountsState {
   selected: Account;
 }
 
+/** What `discoverAccounts` found. */
+export interface AccountDiscovery {
+  /** Accounts added to the list, in order. Empty when nothing new was found. */
+  added: Account[];
+  /**
+   * false when the search may have missed accounts: a network could not be reached, or the
+   * per-search limit was hit. The UI can point to "add account" for the rest.
+   */
+  complete: boolean;
+}
+
 export interface Network {
   chainId: number;
   name: string;

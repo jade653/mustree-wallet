@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowUpRight, Bell, Check, ChevronDown, CircleCheck, CircleX, Clock, Lock, Plus, Settings } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ShortAddress } from '@/components/address';
 import { AccountAvatar, TokenAvatar } from '@/components/avatar';
 import { CopyButton } from '@/components/copy-button';
@@ -56,7 +56,7 @@ function HomeSkeleton() {
 }
 
 function HomeContent({
-  accountsState,
+  accountsState: loadedAccounts,
   networksState,
   onAccountsChanged,
   onNetworksChanged,
@@ -73,6 +73,9 @@ function HomeContent({
   const [tab, setTab] = useState<'tokens' | 'activity'>('tokens');
   const [accountOpen, setAccountOpen] = useState(false);
   const [networkOpen, setNetworkOpen] = useState(false);
+  // Updated in place after "add account", so the dialog stays open for the next one.
+  const [accountsState, setAccountsState] = useState(loadedAccounts);
+  useEffect(() => setAccountsState(loadedAccounts), [loadedAccounts]);
 
   const account = accountsState.selected;
   const network = networksState.selected;
@@ -258,6 +261,10 @@ function HomeContent({
           setAccountOpen(false);
           onAccountsChanged();
         }}
+        onAdd={async () => {
+          await client.addAccount(); // also selects it
+          setAccountsState(await client.getAccounts());
+        }}
       />
       <NetworkDialog
         open={networkOpen}
@@ -325,13 +332,16 @@ function AccountDialog({
   onOpenChange,
   state,
   onSelect,
+  onAdd,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   state: AccountsState;
   onSelect: (id: string) => void;
+  onAdd: () => Promise<void>;
 }) {
   const { m } = useI18n();
+  const [adding, setAdding] = useState(false);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent closeLabel={m.common.close}>
@@ -356,6 +366,21 @@ function AccountDialog({
             </li>
           ))}
         </ul>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full text-muted-foreground"
+          disabled={adding}
+          onClick={() => {
+            setAdding(true);
+            onAdd()
+              .catch(() => undefined) // e.g. auto-locked meanwhile; the lock screen takes over
+              .finally(() => setAdding(false));
+          }}
+          data-testid="add-account"
+        >
+          <Plus /> {m.home.addAccount}
+        </Button>
       </DialogContent>
     </Dialog>
   );

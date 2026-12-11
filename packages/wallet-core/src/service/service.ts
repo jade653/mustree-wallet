@@ -16,9 +16,9 @@
  * Not done yet: dApp connections and signing requests (the queue is always empty),
  * native coin received in the activity list (needs an indexer), and fiat prices.
  */
-import { generateMnemonic, validateMnemonic } from '@scure/bip39';
+import { generateMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
-import { mnemonicToAccount } from 'viem/accounts';
+import { HDKey, hdKeyToAccount, mnemonicToAccount } from 'viem/accounts';
 import {
   createWallet as openCoreWallet,
   WalletError as CoreWalletError,
@@ -30,6 +30,7 @@ import { WalletError } from '../errors';
 import {
   AUTO_LOCK_OPTIONS,
   type Account,
+  type AccountDiscovery,
   type AccountsState,
   type ActivityItem,
   type ActivityList,
@@ -57,7 +58,7 @@ import {
   type TxStatus,
   type WalletStatus,
 } from '../types';
-import { BUILTIN_NETWORKS, DEFAULT_CHAIN_ID, KNOWN_TOKENS, type KnownToken } from './networks';
+import { BUILTIN_NETWORKS, DEFAULT_CHAIN_ID, DISCOVERY_CHAIN_IDS, KNOWN_TOKENS, type KnownToken } from './networks';
 import {
   encryptVault,
   openVaultWithPassword,
@@ -77,6 +78,8 @@ export interface WalletServiceDeps {
   builtinNetworks?: readonly Network[];
   knownTokens?: Record<number, readonly KnownToken[]>;
   defaultChainId?: number;
+  /** Networks discoverAccounts checks. Default: DISCOVERY_CHAIN_IDS. */
+  discoveryChainIds?: readonly number[];
 }
 
 const LOCAL_KEY = 'wallet:state:v1';
@@ -85,6 +88,8 @@ const MIN_PASSWORD_LENGTH = 8;
 const PHRASE_WORDS = 12;
 const BACKUP_QUESTIONS = 3;
 const ACTIVITY_LIMIT = 200;
+/** discoverAccounts checks at most this many new addresses per call. */
+const DISCOVERY_LIMIT = 20;
 /** Token labels come from the contract, so anything can be in them. */
 const MAX_SYMBOL = 11;
 const MAX_TOKEN_NAME = 40;
@@ -154,6 +159,12 @@ function shuffle<T>(items: T[]): T[] {
   return out;
 }
 
+/** Account number `index` (1-based) of the phrase: m/44'/60'/0'/0/(index - 1). */
+function accountAt(root: HDKey, index: number): Account {
+  const { address } = hdKeyToAccount(root, { addressIndex: index - 1 });
+  return { id: `acc-${index}`, index, label: null, address };
+}
+
 function causedBy(error: unknown, names: Set<string>): boolean {
   for (let e = error, depth = 0; e && depth < 10; e = (e as { cause?: unknown }).cause, depth++) {
     if (names.has((e as { name?: string }).name ?? '')) return true;
@@ -200,6 +211,7 @@ export class WalletService implements WalletClient {
   private readonly builtinNetworks: readonly Network[];
   private readonly knownTokens: Record<number, readonly KnownToken[]>;
   private readonly defaultChainId: number;
+  private readonly discoveryChainIds: readonly number[];
   /** Read-only wallet-core instances (no key inside), one per network + address. */
   private readonly readers = new Map<string, Promise<CoreWallet>>();
   /** Serializes every read-modify-write of stored state. */
@@ -213,6 +225,7 @@ export class WalletService implements WalletClient {
     this.builtinNetworks = deps.builtinNetworks ?? BUILTIN_NETWORKS;
     this.knownTokens = deps.knownTokens ?? KNOWN_TOKENS;
     this.defaultChainId = deps.defaultChainId ?? DEFAULT_CHAIN_ID;
+    this.discoveryChainIds = deps.discoveryChainIds ?? DISCOVERY_CHAIN_IDS;
   }
 
   // -------------------------------------------------------------------------
@@ -509,6 +522,89 @@ export class WalletService implements WalletClient {
     const { state } = await this.requireUnlocked();
     this.findAccount(state, accountId);
     await this.updateLocal((s) => ({ ...s, selectedAccountId: accountId }));
+  }
+
+  async addAccount(): Promise<Account> {
+    const { state, sessionKey } = await this.requireUnlocked();
+    const root = await this.hdRoot(state.vault, sessionKey);
+    const index = Math.max(0, ...state.accounts.map((a) => a.index)) + 1;
+    const account = accountAt(root, index);
+    await this.updateLocal((s) => {
+      // Two adds at once: the first one wins, the second just selects it.
+      const accounts = s.accounts.some((a) => a.index === index) ? s.accounts : [...s.accounts, account];
+      return { ...s, accounts, selectedAccountId: account.id };
+    });
+    return account;
+  }
+
+  async discoverAccounts(): Promise<AccountDiscovery> {
+    const { state, sessionKey } = await this.requireUnlocked();
+    const root = await this.hdRoot(state.vault, sessionKey);
+    const networks = this.discoveryChainIds
+      .map((id) => this.allNetworks(state).find((n) => n.chainId === id))
+      .filter((n): n is Network => n !== undefined);
+
+    const found: Account[] = [];
+    let complete = true;
+    const first = Math.max(0, ...state.accounts.map((a) => a.index)) + 1;
+    for (let index = first; ; index++) {
+      if (index >= first + DISCOVERY_LIMIT) {
+        complete = false; // there may be more; "add account" reaches them
+        break;
+      }
+      const account = accountAt(root, index);
+      const used = await Promise.all(networks.map((n) => this.hasHistory(state, n, account.address)));
+      if (used.includes(true)) {
+        found.push(account);
+        continue;
+      }
+      // Stop at the first unused address, like MetaMask. If a network did not answer, that
+      // address may have been used there, so the result is not complete.
+      if (used.includes(null)) complete = false;
+      break;
+    }
+
+    if (found.length > 0) {
+      await this.updateLocal((s) => {
+        const have = new Set(s.accounts.map((a) => a.index));
+        const accounts = [...s.accounts, ...found.filter((a) => !have.has(a.index))].sort((a, b) => a.index - b.index);
+        return { ...s, accounts };
+      });
+    }
+    return { added: found, complete };
+  }
+
+  /** The phrase's HD root, for deriving account addresses. The phrase is not kept. */
+  private async hdRoot(vault: EncryptedVault, sessionKey: string): Promise<HDKey> {
+    try {
+      return HDKey.fromMasterSeed(mnemonicToSeedSync(await openVaultWithSessionKey(vault, sessionKey)));
+    } catch (error) {
+      if (error instanceof WrongPasswordError) throw new WalletError('LOCKED');
+      throw toUiError(error);
+    }
+  }
+
+  /**
+   * true: the address sent a transaction, or holds the coin or a listed token on this network.
+   * false: none of that. null: the network could not be read.
+   */
+  private async hasHistory(state: LocalState, network: Network, address: string): Promise<boolean | null> {
+    try {
+      const wallet = await this.reader(network, address);
+      const [sent, balance] = await Promise.all([wallet.getSentCount(), wallet.getBalance()]);
+      if (sent > 0 || balance !== '0') return true;
+      const tokens = await Promise.all(
+        this.tokensFor(state, network.chainId).map((t) =>
+          wallet.getTokenBalance(t.contract).then(
+            (b) => b.balance !== '0',
+            () => false, // not deployed on this chain
+          ),
+        ),
+      );
+      return tokens.includes(true);
+    } catch {
+      return null;
+    }
   }
 
   async getNetworks(): Promise<NetworksState> {

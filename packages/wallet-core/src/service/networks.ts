@@ -40,6 +40,12 @@ export const LOCAL_CHAIN: Network = {
 export const BUILTIN_NETWORKS: readonly Network[] = [MUSTREE, SEPOLIA, LOCAL_CHAIN];
 export const DEFAULT_CHAIN_ID = MUSTREE.chainId;
 
+/**
+ * Networks `discoverAccounts` checks for history. Public networks only: the local chain is
+ * different on every computer, so its history says nothing about the phrase.
+ */
+export const DISCOVERY_CHAIN_IDS: readonly number[] = [MUSTREE.chainId, SEPOLIA.chainId];
+
 export interface KnownToken {
   symbol: string;
   name: string;

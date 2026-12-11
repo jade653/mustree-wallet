@@ -29,6 +29,8 @@ const METHODS: Record<WalletMethod, true> = {
   importWallet: true,
   getAccounts: true,
   selectAccount: true,
+  addAccount: true,
+  discoverAccounts: true,
   getNetworks: true,
   selectNetwork: true,
   addNetwork: true,

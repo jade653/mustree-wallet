@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { usePlatform } from '@/platform/context';
 import { useRouter } from '@/router';
 import { useDevControls, useWalletClient } from '@/wallet/context';
-import type { BackupChallenge, NewWalletDraft } from '@mustree/wallet-core';
+import type { AccountDiscovery, BackupChallenge, NewWalletDraft } from '@mustree/wallet-core';
 
 const MIN_PASSWORD = 8;
 const WORD_RE = /^[a-z]+$/;
@@ -393,7 +393,7 @@ function VerifyStep({ draftId, onBack, onDone }: { draftId: string; onBack: () =
   );
 }
 
-function DoneStep({ title }: { title: string }) {
+function DoneStep({ title, note }: { title: string; note?: ReactNode }) {
   const { m } = useI18n();
   const platform = usePlatform();
   return (
@@ -401,6 +401,11 @@ function DoneStep({ title }: { title: string }) {
       <CircleCheck className="size-12 text-success" aria-hidden />
       <h1 className="text-2xl font-semibold">{title}</h1>
       <p className="text-sm text-muted-foreground">{m.onboarding.done.desc}</p>
+      {note && (
+        <p className="text-sm" aria-live="polite" data-testid="account-discovery">
+          {note}
+        </p>
+      )}
       <Button size="lg" className="mt-4" onClick={() => void platform.closeCurrentPage()}>
         {m.onboarding.done.closeTab}
       </Button>
@@ -423,6 +428,8 @@ export function ImportWalletFlow() {
   const [words, setWords] = useState<string[]>(() => Array(12).fill(''));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Other accounts this phrase already used, found after the import. */
+  const [discovery, setDiscovery] = useState<'searching' | AccountDiscovery | null>(null);
   const stepIndex = { phrase: 0, password: 1, done: 2 }[step];
 
   const finish = async (password: string) => {
@@ -432,6 +439,8 @@ export function ImportWalletFlow() {
       await client.importWallet({ words, password });
       setWords(Array(12).fill(''));
       setStep('done');
+      setDiscovery('searching');
+      client.discoverAccounts().then(setDiscovery, () => setDiscovery(null));
     } catch (err) {
       setError(errorText(m, err));
     } finally {
@@ -458,7 +467,20 @@ export function ImportWalletFlow() {
           </Button>
         </>
       )}
-      {step === 'done' && <DoneStep title={m.onboarding.done.importedTitle} />}
+      {step === 'done' && (
+        <DoneStep
+          title={m.onboarding.done.importedTitle}
+          note={
+            discovery === 'searching'
+              ? m.onboarding.done.searching
+              : discovery && discovery.added.length > 0
+                ? m.onboarding.done.found(discovery.added.length)
+                : discovery && !discovery.complete
+                  ? m.onboarding.done.searchIncomplete
+                  : null
+          }
+        />
+      )}
     </Card>
   );
 }

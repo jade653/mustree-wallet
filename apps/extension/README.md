@@ -106,7 +106,7 @@ docs/screens/              스크린샷 (ko 전체, en 일부)
 | --- | --- |
 | 상태·잠금 | `getStatus()`, `unlock(password)`, `lock()`, `resetWallet(password)` (로그아웃: 이 기기에서 지갑 지움) |
 | 온보딩 | `createWallet({password})` → 표시할 단어, `getBackupChallenge(draftId)`, `verifyBackup(draftId, answers)`, `completeWalletCreation(draftId)`, `importWallet({words, password})` |
-| 계정·네트워크 | `getAccounts()` → `{accounts, selected}`, `selectAccount(id)`, `getNetworks()` → `{networks, selected}`, `selectNetwork(chainId)`, `addNetwork(input)`, `removeNetwork(chainId)` |
+| 계정·네트워크 | `getAccounts()` → `{accounts, selected}`, `selectAccount(id)`, `addAccount()` (복구 구문의 다음 계정, 메타마스크와 같은 순서), `discoverAccounts()` → `{added, complete}` (불러온 뒤 쓰던 계정 찾기), `getNetworks()` → `{networks, selected}`, `selectNetwork(chainId)`, `addNetwork(input)`, `removeNetwork(chainId)` |
 | 자산 | `getPortfolio(accountId, chainId)`, `getActivity(accountId, chainId)` → `{items, receivedUnavailable}` (보낸 것 + 받은 토큰), `lookupToken(accountId, chainId, contract)`, `addToken(chainId, contract)`, `getCustomTokens(chainId)`, `removeToken(chainId, contract)` |
 | 보내기 | `reviewSend(draft)` → `TransactionReview`, `submitSend(draft)` → `{txId, hash}`, `getTransactionStatus(txId)` → `{state, hash}` |
 | dApp 요청 | `getPendingRequests()` (오래된 순), `resolveRequest(id, decision)` |

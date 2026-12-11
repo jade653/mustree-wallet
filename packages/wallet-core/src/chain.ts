@@ -200,6 +200,11 @@ export async function createWallet({ rpcUrl, chainId, account }: WalletOptions) 
       return formatEther(await publicClient.getBalance({ address: account.address }));
     },
 
+    /** How many transactions this address has sent on this chain (its nonce). */
+    async getSentCount(): Promise<number> {
+      return publicClient.getTransactionCount({ address: account.address });
+    },
+
     async getTokenBalance(token: string): Promise<{ balance: string; symbol: string }> {
       const t = await readToken(checkAddress(token, 'token'));
       return { balance: formatUnits(t.balance, t.decimals), symbol: t.symbol };

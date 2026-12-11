@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import type { ChildProcess } from 'node:child_process';
 import { after, before, test } from 'node:test';
 import { createPublicClient, createWalletClient, erc20Abi, getAddress, http, type Address } from 'viem';
+import { generateMnemonic } from '@scure/bip39';
+import { wordlist } from '@scure/bip39/wordlists/english';
 import { generatePrivateKey, mnemonicToAccount, privateKeyToAccount } from 'viem/accounts';
-import { WalletService } from '../src/service/service.ts';
+import { WalletService, type WalletServiceDeps } from '../src/service/service.ts';
 import type { Store } from '../src/store.ts';
 import { WalletError } from '../src/errors.ts';
 import { answerWalletRequest, createMessageWalletClient, isWalletRequest } from '../src/messages.ts';
@@ -52,8 +54,13 @@ class MemoryStore implements Store {
   }
 }
 
-function makeService(stores = { local: new MemoryStore(), session: new MemoryStore() }, clock = { now: 1_000_000 }) {
+function makeService(
+  stores = { local: new MemoryStore(), session: new MemoryStore() },
+  clock = { now: 1_000_000 },
+  extra: Partial<WalletServiceDeps> = {},
+) {
   const service = new WalletService({
+    ...extra,
     ...stores,
     defaultLanguage: 'en',
     now: () => clock.now,
@@ -340,6 +347,62 @@ test('imports a recovery phrase, and refuses one with a bad checksum', async () 
   await service.importWallet({ words: HARDHAT_PHRASE.toUpperCase().split(' '), password: PASSWORD });
   const { selected } = await service.getAccounts();
   assert.equal(selected.address, funded.address);
+});
+
+test('adds the next accounts of the phrase, in MetaMask order, and signs with them', async () => {
+  const { service } = makeService();
+  await service.importWallet({ words: HARDHAT_PHRASE.split(' '), password: PASSWORD });
+
+  const second = await service.addAccount();
+  assert.equal(second.index, 2);
+  assert.equal(second.address, mnemonicToAccount(HARDHAT_PHRASE, { addressIndex: 1 }).address);
+  const third = await service.addAccount();
+  assert.equal(third.address, mnemonicToAccount(HARDHAT_PHRASE, { addressIndex: 2 }).address);
+  const { accounts, selected } = await service.getAccounts();
+  assert.deepEqual(accounts.map((a) => a.index), [1, 2, 3]);
+  assert.equal(selected.id, third.id); // the new account is selected
+
+  // hardhat funds the phrase's first 20 addresses, so account 2 can pay: signing uses its own key.
+  const draft: SendDraft = { accountId: second.id, chainId: LOCAL_CHAIN_ID, tokenId: 'native', to: stranger, amount: '0.01' };
+  const { hash } = await service.submitSend(draft);
+  const sent = await publicClient.waitForTransactionReceipt({ hash });
+  assert.equal(getAddress(sent.from), second.address);
+
+  await service.lock();
+  await assert.rejects(service.addAccount(), rejectsWith('LOCKED'));
+  await assert.rejects(service.discoverAccounts(), rejectsWith('LOCKED'));
+});
+
+test('finds the accounts a phrase already used, stops at the first unused one', async () => {
+  const phrase = generateMnemonic(wordlist);
+  const address = (n: number) => mnemonicToAccount(phrase, { addressIndex: n - 1 }).address;
+  // Account 2 holds coin, account 3 only a token, account 4 nothing, account 5 coin (after the gap).
+  await publicClient.waitForTransactionReceipt({ hash: await funder.sendTransaction({ to: address(2), value: 10n ** 15n, chain: null }) });
+  await publicClient.waitForTransactionReceipt({
+    hash: await funder.writeContract({ chain: null, address: token, abi: erc20Abi, functionName: 'transfer', args: [address(3), 5n] }),
+  });
+  await publicClient.waitForTransactionReceipt({ hash: await funder.sendTransaction({ to: address(5), value: 10n ** 15n, chain: null }) });
+
+  const { service } = makeService(undefined, undefined, { discoveryChainIds: [LOCAL_CHAIN_ID] });
+  await service.importWallet({ words: phrase.split(' '), password: PASSWORD });
+  const found = await service.discoverAccounts();
+  assert.deepEqual(found.added.map((a) => [a.index, a.address]), [[2, address(2)], [3, address(3)]]);
+  assert.equal(found.complete, true);
+  const { accounts, selected } = await service.getAccounts();
+  assert.deepEqual(accounts.map((a) => a.index), [1, 2, 3]);
+  assert.equal(selected.index, 1); // discovery does not switch accounts
+
+  // Nothing new the second time; "add account" still reaches the unused account 4.
+  assert.deepEqual(await service.discoverAccounts(), { added: [], complete: true });
+  assert.equal((await service.addAccount()).address, address(4));
+
+  // A network that cannot be reached does not hide what the others show, but the result
+  // says it may be missing accounts.
+  const partial = makeService(undefined, undefined, { discoveryChainIds: [LOCAL_CHAIN_ID, OFFLINE.chainId] }).service;
+  await partial.importWallet({ words: phrase.split(' '), password: PASSWORD });
+  const result = await partial.discoverAccounts();
+  assert.deepEqual(result.added.map((a) => a.index), [2, 3]);
+  assert.equal(result.complete, false);
 });
 
 test('the message layer carries values and error codes, and nothing else', async () => {

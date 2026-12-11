@@ -12,6 +12,7 @@ import type { WalletClient } from '../client';
 import { WalletError } from '../errors';
 import type {
   Account,
+  AccountDiscovery,
   AccountsState,
   ActivityList,
   AddNetworkInput,
@@ -72,6 +73,8 @@ interface PersistedMockState {
   customNetworks: Network[];
   /** By chain id. Missing in state saved before tokens could be added. */
   customTokens?: Record<string, TokenRef[]>;
+  /** Accounts made with addAccount, after the fixture ones. Missing in older saved state. */
+  extraAccounts?: Account[];
   connectedSites: ConnectedSite[];
   settings: Settings;
 }
@@ -82,6 +85,9 @@ function initialState(hasWallet: boolean): PersistedMockState {
     selectedAccountId: DEFAULT_ACCOUNT.id,
     selectedChainId: DEFAULT_NETWORK.chainId,
     customNetworks: [],
+    // Listed so that save() (a merge) clears them on reset and import.
+    customTokens: {},
+    extraAccounts: [],
     connectedSites: defaultConnectedSites(Date.now()),
     settings: defaultSettings(),
   };
@@ -160,8 +166,12 @@ export class MockWalletClient implements WalletClient {
     return network;
   }
 
-  private findAccount(accountId: string): Account {
-    const account = ACCOUNTS.find((a) => a.id === accountId);
+  private accountsOf(state: PersistedMockState): Account[] {
+    return [...ACCOUNTS, ...(state.extraAccounts ?? [])];
+  }
+
+  private findAccount(state: PersistedMockState, accountId: string): Account {
+    const account = this.accountsOf(state).find((a) => a.id === accountId);
     if (!account) throw new WalletError('NOT_FOUND', 'account');
     return account;
   }
@@ -320,14 +330,33 @@ export class MockWalletClient implements WalletClient {
   async getAccounts(): Promise<AccountsState> {
     await this.latency();
     const state = await this.requireUnlocked();
-    const selected = ACCOUNTS.find((a) => a.id === state.selectedAccountId) ?? DEFAULT_ACCOUNT;
-    return { accounts: ACCOUNTS.map((a) => ({ ...a })), selected: { ...selected } };
+    const accounts = this.accountsOf(state);
+    const selected = accounts.find((a) => a.id === state.selectedAccountId) ?? DEFAULT_ACCOUNT;
+    return { accounts: accounts.map((a) => ({ ...a })), selected: { ...selected } };
   }
 
   async selectAccount(accountId: string): Promise<void> {
-    await this.requireUnlocked();
-    this.findAccount(accountId);
+    const state = await this.requireUnlocked();
+    this.findAccount(state, accountId);
     await this.save({ selectedAccountId: accountId });
+  }
+
+  async addAccount(): Promise<Account> {
+    await this.latency();
+    const state = await this.requireUnlocked();
+    const index = Math.max(...this.accountsOf(state).map((a) => a.index)) + 1;
+    // A random demo address; it has no balance.
+    const address = `0x${Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => b.toString(16).padStart(2, '0')).join('')}`;
+    const account: Account = { id: `acc-${index}`, index, label: null, address };
+    await this.save({ extraAccounts: [...(state.extraAccounts ?? []), account], selectedAccountId: account.id });
+    return { ...account };
+  }
+
+  /** The demo wallet already lists its used accounts, so there is never anything new. */
+  async discoverAccounts(): Promise<AccountDiscovery> {
+    await this.latency();
+    await this.requireUnlocked();
+    return { added: [], complete: true };
   }
 
   async getNetworks(): Promise<NetworksState> {
@@ -387,7 +416,7 @@ export class MockWalletClient implements WalletClient {
     await this.latency();
     const state = await this.requireUnlocked();
     if (this.failLoads) throw new WalletError('NETWORK_UNAVAILABLE');
-    return this.buildPortfolio(this.findAccount(accountId).id, this.findNetwork(state, chainId));
+    return this.buildPortfolio(this.findAccount(state, accountId).id, this.findNetwork(state, chainId));
   }
 
   async getActivity(accountId: string, chainId: number): Promise<ActivityList> {
@@ -403,7 +432,7 @@ export class MockWalletClient implements WalletClient {
     const state = await this.requireUnlocked();
     const network = this.findNetwork(state, chainId);
     if (!ADDRESS_RE.test(contract)) throw new WalletError('INVALID_INPUT', 'address');
-    const listed = this.buildPortfolio(this.findAccount(accountId).id, network).tokens;
+    const listed = this.buildPortfolio(this.findAccount(state, accountId).id, network).tokens;
     if (listed.some((t) => t.contract?.toLowerCase() === contract.toLowerCase())) throw new WalletError('ALREADY_ADDED');
     // Demo rule: addresses ending in 0000 have no token, so the error can be seen.
     if (contract.toLowerCase().endsWith('0000')) throw new WalletError('NOT_A_TOKEN');
@@ -441,7 +470,7 @@ export class MockWalletClient implements WalletClient {
   async reviewSend(draft: SendDraft): Promise<TransactionReview> {
     await this.latency();
     const state = await this.requireUnlocked();
-    const account = this.findAccount(draft.accountId);
+    const account = this.findAccount(state, draft.accountId);
     const network = this.findNetwork(state, draft.chainId);
     if (!ADDRESS_RE.test(draft.to) || !isPositiveDecimal(draft.amount)) {
       throw new WalletError('INVALID_INPUT', 'send fields');
@@ -614,8 +643,8 @@ export class MockWalletClient implements WalletClient {
       const networks = this.allNetworks(state);
       this.pending.push(
         buildMockRequest(kind, {
-          account: ACCOUNTS.find((a) => a.id === state.selectedAccountId) ?? DEFAULT_ACCOUNT,
-          accounts: ACCOUNTS,
+          account: this.accountsOf(state).find((a) => a.id === state.selectedAccountId) ?? DEFAULT_ACCOUNT,
+          accounts: this.accountsOf(state),
           network: this.findNetwork(state, state.selectedChainId),
           networks,
           connectedOrigins: new Set(state.connectedSites.map((s) => s.origin)),
