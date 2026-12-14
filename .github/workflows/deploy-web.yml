@@ -1,0 +1,75 @@
+# Builds the web wallet (apps/mobile) and publishes it on GitHub Pages at wallet.mustree.kr.
+#
+# One-time setup:
+#   1. GitHub account settings > Pages: verify mustree.kr (add the TXT record GitHub shows in
+#      Gabia DNS and keep it). This stops other accounts from taking over the domain.
+#   2. Gabia DNS: CNAME record, host "wallet", value "jade653.github.io".
+#   3. Repository Settings > Pages: Source "GitHub Actions", Custom domain "wallet.mustree.kr",
+#      then "Enforce HTTPS" once the certificate is ready.
+#   4. Repository Settings > Environments > github-pages: allow deployments from main only.
+#
+# Actions are pinned to full commit SHAs (the tag is in the comment), so a moved tag cannot
+# change what runs. As with npm packages in this repo, only releases older than two weeks.
+name: Deploy web wallet
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/mobile/**
+      - packages/wallet-core/**
+      - package.json
+      - package-lock.json
+      - .github/workflows/deploy-web.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time. A newer push waits instead of cancelling a deployment midway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          # No dependency cache: the deploy build installs exactly what package-lock.json says.
+          package-manager-cache: false
+
+      - run: npm ci
+
+      - name: Check types and run the wallet tests
+        run: |
+          npm run typecheck --workspace @mustree/wallet-core
+          npm run typecheck --workspace @mustree/mobile
+          npm test
+
+      - name: Build the web app
+        working-directory: apps/mobile
+        run: npx expo export --platform web
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: apps/mobile/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

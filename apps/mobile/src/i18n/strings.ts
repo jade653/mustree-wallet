@@ -12,6 +12,9 @@ const ko = {
   'common.paste': '붙여넣기',
   'common.demoWords': '데모 지갑이라 예시 단어가 보여요. 실제 지갑에서는 이 폰에서 새로 만든 단어가 나와요.',
 
+  'framed.message': '안전을 위해 이 지갑은 다른 사이트 안에서는 열리지 않아요.',
+  'framed.open': '새 창에서 열기',
+
   'welcome.title': 'Mustree 지갑',
   'welcome.subtitle': 'MST와 토큰을 보내고 받는\nMustree 체인 지갑이에요.',
   'welcome.create': '새 지갑 만들기',
@@ -193,6 +196,9 @@ const en: Record<StringKey, string> = {
   'common.copied': 'Copied',
   'common.paste': 'Paste',
   'common.demoWords': 'This is a demo wallet, so these are sample words. A real wallet shows new words made on this phone.',
+
+  'framed.message': 'For your safety, this wallet does not open inside another site.',
+  'framed.open': 'Open in a new window',
 
   'welcome.title': 'Mustree Wallet',
   'welcome.subtitle': 'A wallet for sending and receiving\nMST and tokens on the Mustree chain.',
