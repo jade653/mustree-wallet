@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { FramedNotice, isFramed } from './src/components/FramedNotice';
+import { InsecureNotice, isInsecure } from './src/components/InsecureNotice';
 import { ToastProvider } from './src/components/Toast';
 import { I18nProvider, useT } from './src/i18n';
 import { RootNavigator } from './src/navigation/RootNavigator';
@@ -63,6 +64,7 @@ export default function App() {
     'Pretendard-SemiBold': require('./assets/fonts/Pretendard-SemiBold.otf'),
     'Pretendard-Bold': require('./assets/fonts/Pretendard-Bold.otf'),
   });
+  if (isInsecure) return <InsecureNotice />;
   if (isFramed) return <FramedNotice />;
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   return (

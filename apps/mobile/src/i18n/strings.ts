@@ -14,6 +14,8 @@ const ko = {
 
   'framed.message': '안전을 위해 이 지갑은 다른 사이트 안에서는 열리지 않아요.',
   'framed.open': '새 창에서 열기',
+  'insecure.message': '안전을 위해 이 지갑은 보안 연결(https)에서만 열려요.',
+  'insecure.open': '보안 연결로 열기',
 
   'welcome.title': 'Mustree 지갑',
   'welcome.subtitle': 'MST와 토큰을 보내고 받는\nMustree 체인 지갑이에요.',
@@ -199,6 +201,8 @@ const en: Record<StringKey, string> = {
 
   'framed.message': 'For your safety, this wallet does not open inside another site.',
   'framed.open': 'Open in a new window',
+  'insecure.message': 'For your safety, this wallet only opens over a secure connection (https).',
+  'insecure.open': 'Open over https',
 
   'welcome.title': 'Mustree Wallet',
   'welcome.subtitle': 'A wallet for sending and receiving\nMST and tokens on the Mustree chain.',
