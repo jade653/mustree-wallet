@@ -339,8 +339,17 @@ export class WalletService implements WalletClient {
   private tokensFor(state: LocalState, chainId: number): (KnownToken & { isCustom: boolean })[] {
     return [
       ...(this.knownTokens[chainId] ?? []).map((t) => ({ ...t, isCustom: false })),
-      ...(state.customTokens?.[chainId] ?? []).map((t) => ({ ...t, isCustom: true })),
+      ...this.customTokensFor(state, chainId).map((t) => ({ ...t, isCustom: true })),
     ];
+  }
+
+  /**
+   * Tokens the user added, less any that became built-in later: one added by hand before it
+   * was built in would otherwise be listed twice.
+   */
+  private customTokensFor(state: LocalState, chainId: number): KnownToken[] {
+    const builtin = new Set((this.knownTokens[chainId] ?? []).map((t) => t.contract.toLowerCase()));
+    return (state.customTokens?.[chainId] ?? []).filter((t) => !builtin.has(t.contract.toLowerCase()));
   }
 
   private findToken(state: LocalState, network: Network, tokenId: string): KnownToken | 'native' {
@@ -754,13 +763,13 @@ export class WalletService implements WalletClient {
 
   async getCustomTokens(chainId: number): Promise<TokenRef[]> {
     const { state } = await this.requireUnlocked();
-    return state.customTokens?.[chainId] ?? [];
+    return this.customTokensFor(state, chainId);
   }
 
   async removeToken(chainId: number, contract: string): Promise<void> {
     await this.requireUnlocked();
     await this.updateLocal((s) => {
-      const list = s.customTokens?.[chainId] ?? [];
+      const list = this.customTokensFor(s, chainId);
       const next = list.filter((t) => t.contract.toLowerCase() !== contract.toLowerCase());
       if (next.length === list.length) throw new WalletError('NOT_FOUND', 'token');
       return { ...s, customTokens: { ...s.customTokens, [chainId]: next } };

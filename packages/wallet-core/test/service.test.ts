@@ -368,6 +368,33 @@ test('a built-in token cannot be added again or removed', async () => {
   assert.deepEqual(await service.getCustomTokens(LOCAL_CHAIN_ID), []);
 });
 
+test('a token added by hand and built in later is listed once, as built-in', async () => {
+  const stores = { local: new MemoryStore(), session: new MemoryStore() };
+  const before = new WalletService({
+    ...stores,
+    defaultLanguage: 'en',
+    builtinNetworks: [LOCAL, OFFLINE],
+    knownTokens: {},
+    defaultChainId: LOCAL_CHAIN_ID,
+  });
+  await createThroughOnboarding(before);
+  await before.addToken(LOCAL_CHAIN_ID, token);
+
+  // A later version ships the same token built in; the saved state still has the hand-added copy.
+  const { service } = makeService(stores);
+  await service.unlock(PASSWORD);
+  const { selected: account } = await service.getAccounts();
+  assert.deepEqual(
+    (await service.getPortfolio(account.id, LOCAL_CHAIN_ID)).tokens.map((t) => [t.symbol, t.isCustom]),
+    [
+      ['ETH', false],
+      ['TST', false],
+    ],
+  );
+  assert.deepEqual(await service.getCustomTokens(LOCAL_CHAIN_ID), []);
+  await assert.rejects(service.removeToken(LOCAL_CHAIN_ID, token), rejectsWith('NOT_FOUND'));
+});
+
 test('logs out: deletes the wallet here, keeps settings, the phrase brings it back', async () => {
   const { service, stores } = makeService();
   const words = await createThroughOnboarding(service);
