@@ -18,7 +18,7 @@ export function BackupScreen({ navigation }: RootScreenProps<'Backup'>) {
   }, [draft, navigation]);
   if (!draft) return null;
 
-  const tips = [t('backup.tip1'), t('backup.tip2')];
+  const tips = [t('backup.tip1'), t('backup.tipCopy'), t('backup.tip2')];
   if (draft.isDemo) tips.push(t('common.demoWords'));
 
   return (
@@ -31,7 +31,7 @@ export function BackupScreen({ navigation }: RootScreenProps<'Backup'>) {
     >
       <ScrollView contentContainerStyle={styles.body}>
         <ScreenTitle title={t('backup.title')} subtitle={t('backup.subtitle')} />
-        <WordCard words={draft.words} />
+        <WordCard words={draft.words} copyable />
         <Bullets items={tips} />
       </ScrollView>
     </Screen>

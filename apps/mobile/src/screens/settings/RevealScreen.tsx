@@ -38,13 +38,13 @@ export function RevealScreen({ navigation }: RootScreenProps<'Reveal'>) {
   };
 
   if (phrase) {
-    const tips = [t('backup.tip1'), t('backup.tip2')];
+    const tips = [t('backup.tip1'), t('backup.tipCopy'), t('backup.tip2')];
     if (phrase.isDemo) tips.push(t('common.demoWords'));
     return (
       <Screen back footer={<Button label={t('reveal.close')} onPress={() => navigation.goBack()} />}>
         <ScrollView contentContainerStyle={styles.body}>
           <ScreenTitle title={t('reveal.shownTitle')} subtitle={t('backup.subtitle')} />
-          <WordCard words={phrase.words} />
+          <WordCard words={phrase.words} copyable />
           <Bullets items={tips} />
         </ScrollView>
       </Screen>

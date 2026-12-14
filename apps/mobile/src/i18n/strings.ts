@@ -39,6 +39,10 @@ const ko = {
   'backup.subtitle': '이 단어만 알면 누구든 지갑을 열 수 있어요.',
   'backup.tip1': '캡처하거나 메모 앱에 저장하지 마세요.',
   'backup.tip2': '누가 물어봐도 알려 주지 마세요. 회사는 절대 묻지 않아요.',
+  'backup.tipCopy': '복사는 이 지갑의 12단어 불러오기에 붙여넣을 때만 쓰세요.',
+  'backup.copy': '복사',
+  'backup.copied': '12단어를 복사했어요.',
+  'backup.copyFailed': '복사하지 못했어요.',
   'backup.done': '다 적었어요',
 
   'quiz.title': '{n}번째 단어는\n무엇인가요?',
@@ -239,6 +243,10 @@ const en: Record<StringKey, string> = {
   'backup.subtitle': 'Anyone who knows these words can open your wallet.',
   'backup.tip1': "Don't screenshot them or save them in a notes app.",
   'backup.tip2': "Never tell anyone. The company will never ask.",
+  'backup.tipCopy': 'Copy only to paste into this wallet’s import screen.',
+  'backup.copy': 'Copy',
+  'backup.copied': 'Copied the 12 words.',
+  'backup.copyFailed': 'Could not copy.',
   'backup.done': "I've written them down",
 
   'quiz.title': 'What is word\nnumber {n}?',

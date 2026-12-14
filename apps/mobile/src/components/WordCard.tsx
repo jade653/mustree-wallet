@@ -1,13 +1,49 @@
-import { StyleSheet, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useT } from '../i18n';
 import { colors, radius } from '../theme';
 import { AppText } from './AppText';
+import { CopyIcon } from './icons';
+import { useToast } from './Toast';
+
+/** Copies the words space-separated: what the import screen's paste reads. */
+async function copyWords(words: string[]) {
+  await Clipboard.setStringAsync(words.join(' '));
+}
+
+/** "복사" button above the word card: copies the 12 words for pasting into the import screen. */
+export function CopyWordsButton({ words }: { words: string[] }) {
+  const t = useT();
+  const toast = useToast();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('backup.copy')}
+      hitSlop={6}
+      onPress={async () => {
+        try {
+          await copyWords(words);
+          toast(t('backup.copied'));
+        } catch {
+          toast(t('backup.copyFailed'));
+        }
+      }}
+      style={({ pressed }) => [styles.copy, pressed && styles.pressed]}
+    >
+      <CopyIcon />
+      <AppText variant="label" weight={400} color={colors.primarySoft}>
+        {t('backup.copy')}
+      </AppText>
+    </Pressable>
+  );
+}
 
 /** The 12 words in two columns (1–6 left, 7–12 right), as on the Figma backup screen. */
-export function WordCard({ words }: { words: string[] }) {
+export function WordCard({ words, copyable }: { words: string[]; copyable?: boolean }) {
   const half = Math.ceil(words.length / 2);
   const columns = [words.slice(0, half), words.slice(half)];
-  return (
+  const card = (
     <View style={styles.card}>
       {columns.map((col, c) => (
         <View key={c} style={styles.column}>
@@ -24,6 +60,13 @@ export function WordCard({ words }: { words: string[] }) {
           })}
         </View>
       ))}
+    </View>
+  );
+  if (!copyable) return card;
+  return (
+    <View style={styles.withCopy}>
+      <CopyWordsButton words={words} />
+      {card}
     </View>
   );
 }
@@ -47,6 +90,9 @@ export function Bullets({ items }: { items: string[] }) {
 }
 
 const styles = StyleSheet.create({
+  withCopy: { gap: 8 },
+  copy: { alignSelf: 'flex-end', height: 32, paddingHorizontal: 4, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pressed: { opacity: 0.7 },
   card: { flexDirection: 'row', gap: 16, padding: 22, borderRadius: radius.card, backgroundColor: colors.surface },
   column: { flex: 1, gap: 14 },
   item: { flexDirection: 'row', alignItems: 'center', gap: 12 },
