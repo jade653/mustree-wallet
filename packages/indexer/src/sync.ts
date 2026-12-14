@@ -24,10 +24,21 @@ class ChainMoved extends Error {}
 
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
+/** The node does not have the method (hardhat lacks eth_getBlockReceipts), or refuses it. */
+const isUnsupported = (error: unknown) => [-32601, -32004].includes((error as { code?: number }).code ?? 0);
+
+interface Receipt {
+  transactionHash: Hash;
+  blockHash: Hash;
+  status: 'success' | 'reverted';
+}
+
 export class Indexer {
   private readonly store: Store;
   private readonly options: SyncOptions;
   private readonly client: PublicClient;
+  /** Whether the node answers eth_getBlockReceipts; null until it was asked. */
+  private blockReceipts: boolean | null = null;
 
   constructor(store: Store, options: SyncOptions) {
     this.store = store;
@@ -99,11 +110,17 @@ export class Indexer {
       block.transactions.filter((tx) => tx.value > 0n && tx.to !== null).map((tx) => ({ block, tx })),
     );
     // A transaction that reverted moved nothing, so each candidate's receipt is checked.
-    const receipts = await Promise.all(candidates.map(({ tx }) => this.client.getTransactionReceipt({ hash: tx.hash })));
+    const receipts = new Map<string, Receipt>();
+    await Promise.all(
+      [...new Set(candidates.map(({ block }) => block))].map(async (block) => {
+        const txs = candidates.filter((c) => c.block === block).map((c) => c.tx.hash);
+        for (const r of await this.receiptsOf(block.hash, txs)) receipts.set(r.transactionHash.toLowerCase(), r);
+      }),
+    );
     const out: CoinTransfer[] = [];
-    candidates.forEach(({ block, tx }, i) => {
-      const receipt = receipts[i]!;
-      if (receipt.blockHash !== block.hash) throw new ChainMoved();
+    candidates.forEach(({ block, tx }) => {
+      const receipt = receipts.get(tx.hash.toLowerCase());
+      if (!receipt || receipt.blockHash !== block.hash) throw new ChainMoved();
       if (receipt.status !== 'success') return;
       out.push({
         hash: tx.hash,
@@ -116,5 +133,26 @@ export class Indexer {
       });
     });
     return out;
+  }
+
+  /**
+   * Receipts of a block, asked for by block: geth keeps the hash lookup only for recent
+   * transactions (by default the last 2,350,000 blocks, about 54 days on Mustree) and answers
+   * null for older ones, but still serves a block's receipts. A node without
+   * eth_getBlockReceipts is asked for each transaction instead.
+   */
+  private async receiptsOf(blockHash: Hash, txs: Hash[]): Promise<Receipt[]> {
+    if (this.blockReceipts !== false) {
+      try {
+        const list = await this.client.getBlockReceipts({ blockHash });
+        this.blockReceipts = true;
+        return list;
+      } catch (error) {
+        if ((error as Error).name === 'BlockNotFoundError') throw new ChainMoved();
+        if (this.blockReceipts === true || !isUnsupported(error)) throw error;
+        this.blockReceipts = false;
+      }
+    }
+    return Promise.all(txs.map((hash) => this.client.getTransactionReceipt({ hash })));
   }
 }
