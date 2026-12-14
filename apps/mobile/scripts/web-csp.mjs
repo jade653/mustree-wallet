@@ -8,23 +8,31 @@
 //   cannot carry frame-ancestors; framing is refused in the app instead (FramedNotice.tsx).
 // - Only the export gets it. The dev server (`expo start --web`) needs its own connections
 //   (reload socket, local chain) and is left alone.
-// - The RPC list is read from wallet-core, so a new built-in network cannot be forgotten here.
-//   The app has no "add network" screen; if it gets one, connect-src must allow those nodes.
+// - The RPC and indexer lists are read from wallet-core, so a new built-in network or indexer
+//   cannot be forgotten here. The app has no "add network" screen; if it gets one, connect-src
+//   must allow those nodes.
 // - style-src needs 'unsafe-inline': react-native-web and expo-font write <style> tags.
 //
 // Run by `npm run build:web`, after `expo export`. Fails if it cannot place the tag.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-import { BUILTIN_NETWORKS, LOCAL_CHAIN } from '../../../packages/wallet-core/src/service/networks.ts';
+import { BUILTIN_NETWORKS, KNOWN_INDEXERS, LOCAL_CHAIN } from '../../../packages/wallet-core/src/service/networks.ts';
 
 const file = fileURLToPath(new URL('../dist/index.html', import.meta.url));
 
-const rpcOrigins = BUILTIN_NETWORKS.filter((n) => n.chainId !== LOCAL_CHAIN.chainId).map((n) => {
-  const url = new URL(n.rpcUrl);
-  if (url.protocol !== 'https:') throw new Error(`RPC node of ${n.name} is not https: ${n.rpcUrl}`);
+const httpsOrigin = (what, href) => {
+  const url = new URL(href);
+  if (url.protocol !== 'https:') throw new Error(`${what} is not https: ${href}`);
   return url.origin;
-});
+};
+const rpcOrigins = BUILTIN_NETWORKS.filter((n) => n.chainId !== LOCAL_CHAIN.chainId).map((n) =>
+  httpsOrigin(`RPC node of ${n.name}`, n.rpcUrl),
+);
+const indexerOrigins = Object.entries(KNOWN_INDEXERS)
+  .filter(([chainId]) => Number(chainId) !== LOCAL_CHAIN.chainId)
+  .map(([chainId, href]) => httpsOrigin(`indexer of chain ${chainId}`, href));
+const connectOrigins = [...new Set([...rpcOrigins, ...indexerOrigins])];
 
 const policy = [
   "default-src 'none'",
@@ -32,7 +40,7 @@ const policy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' ${rpcOrigins.join(' ')}`,
+  `connect-src 'self' ${connectOrigins.join(' ')}`,
   "manifest-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",

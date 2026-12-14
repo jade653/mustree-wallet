@@ -130,8 +130,9 @@ export interface ActivityList {
   /** Newest first. */
   items: ActivityItem[];
   /**
-   * Received tokens could not be read (node offline, or it refused the log query). Sends are
-   * still listed. Show a notice so "nothing received" is not confused with "could not load".
+   * Some of what was received could not be read: tokens (node offline, or it refused the log
+   * query) or native coin (indexer unreachable). Sends and whatever did load are still listed.
+   * Show a notice so "nothing received" is not confused with "could not load".
    */
   receivedUnavailable: boolean;
 }

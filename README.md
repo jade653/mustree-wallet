@@ -11,6 +11,7 @@
 packages/wallet-core/   지갑 로직 전부 (키·암호화·서명·체인·토큰) + 화면과의 약속(WalletClient) + mock   ← 지갑 담당
 apps/mobile/            모바일 앱 (React Native, 시작: apps/mobile/README.md)                                ← 앱 담당
 apps/extension/         Chrome extension. 지갑 로직을 직접 눌러 보며 확인하는 용도                         ← 지갑 담당
+packages/indexer/       받은 코인(MST) 목록을 만드는 작은 서버 (노드가 직접 답할 수 없어서)                 ← 지갑 담당
 ```
 
 화면은 `@mustree/wallet-core`의 **`WalletClient` 인터페이스만** 부릅니다("잔액 줘", "보내기 확인해 줘", "보내 줘"). 키·체인·암호화 코드는 화면에 들어가지 않습니다.
@@ -19,7 +20,7 @@ apps/extension/         Chrome extension. 지갑 로직을 직접 눌러 보며 
 - 실제 지갑(`@mustree/wallet-core/service`의 `WalletService`)으로 바꿔도 화면 코드는 그대로입니다. 같은 인터페이스를 구현하기 때문입니다.
 - `WalletClient`를 바꿀 때는 지갑 담당과 앱 담당이 먼저 맞춥니다.
 
-자세한 내용: [packages/wallet-core/README.md](packages/wallet-core/README.md), [apps/extension/README.md](apps/extension/README.md)
+자세한 내용: [packages/wallet-core/README.md](packages/wallet-core/README.md), [packages/indexer/README.md](packages/indexer/README.md), [apps/extension/README.md](apps/extension/README.md)
 
 ## 시작
 
@@ -27,7 +28,7 @@ Node.js 22 이상, npm 10 이상.
 
 ```bash
 npm install      # 루트에서 한 번. npm workspaces라 모든 패키지가 함께 설치됩니다
-npm test         # 지갑 로직 테스트 (로컬 체인을 직접 띄움, 코인·외부 네트워크 불필요)
+npm test         # 지갑 로직·인덱서 테스트 (로컬 체인을 직접 띄움, 코인·외부 네트워크 불필요)
 npm run check    # 타입 검사 + extension lint·빌드·네트워크 검사
 npm run build    # extension 빌드 → apps/extension/.output/chrome-mv3
 ```

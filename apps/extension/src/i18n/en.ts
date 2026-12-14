@@ -153,7 +153,7 @@ export const en: Messages = {
     emptyTokensDesc: 'You have no assets on this network. Open Receive to see your address.',
     emptyActivityTitle: 'No activity yet',
     emptyActivityDesc: 'What you send and receive will show up here.',
-    receivedUnavailable: "Couldn't load received tokens. Showing sends only.",
+    receivedUnavailable: "Couldn't load everything received. Check again shortly.",
     addToken: 'Add token',
   },
   tokens: {

@@ -63,3 +63,11 @@ export const KNOWN_TOKENS: Record<number, readonly KnownToken[]> = {
     { symbol: 'TST', name: 'Test Token', contract: '0x5FbDB2315678afecb367f032d93F642f64180aa3' },
   ],
 };
+
+/**
+ * Indexers (packages/indexer) by chain id, as https base URLs. They list the native coin an
+ * address received: a plain coin transfer leaves no log the RPC node could be asked for. On a
+ * chain without one, activity shows sends and received tokens only.
+ * Mustree's goes here once it is deployed.
+ */
+export const KNOWN_INDEXERS: Record<number, string> = {};

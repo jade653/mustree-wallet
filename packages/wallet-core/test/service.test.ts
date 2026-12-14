@@ -2,6 +2,8 @@
 // and, later, the mobile app run.
 import assert from 'node:assert/strict';
 import type { ChildProcess } from 'node:child_process';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { createPublicClient, createWalletClient, erc20Abi, getAddress, http, type Address } from 'viem';
 import { generateMnemonic } from '@scure/bip39';
@@ -229,12 +231,83 @@ test('shows balances and sends coin and token from the derived account', async (
       ['send', 'confirmed', '1.25', 'ETH', stranger],
     ],
   );
-  // The TST funding, read from the node's Transfer logs. The ETH funding is not listed
-  // (native coin received needs an indexer).
+  // The TST funding, read from the node's Transfer logs. The ETH funding is not listed: this
+  // chain has no indexer (see the next test).
   const received = activity.filter((a) => a.kind === 'receive');
   assert.deepEqual(received.map(row), [['receive', 'confirmed', '100', 'TST', funded.address]]);
   assert.match(received[0]!.hash ?? '', /^0x[0-9a-f]{64}$/);
   assert.equal(activity.find((a) => a.amount === '25.5')!.hash, sent.hash);
+});
+
+test('lists coin received from the chain indexer, and says when it cannot be read', async () => {
+  // A stand-in indexer. packages/indexer tests the real one against this same client.
+  let answer: unknown = null;
+  let requested = '';
+  const server = createServer((req, res) => {
+    requested = req.url ?? '';
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(answer));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const indexerUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    const { service } = makeService(undefined, undefined, { indexers: { [LOCAL_CHAIN_ID]: indexerUrl } });
+    await createThroughOnboarding(service);
+    const { selected: account } = await service.getAccounts();
+    await fund(account.address as Address, 10n ** 18n, 1_000_000n);
+    await service.submitSend({ accountId: account.id, chainId: LOCAL_CHAIN_ID, tokenId: 'native', to: stranger, amount: '0.1' });
+
+    const hash = `0x${'ab'.repeat(32)}`;
+    const transfer = { hash, blockNumber: 7, timestamp: 1_700_000_000, from: funded.address.toLowerCase(), value: '1250000000000000000' };
+    answer = { chainId: LOCAL_CHAIN_ID, indexedBlock: 9, transfers: [transfer] };
+    const kinds = (items: { kind: string; symbol: string | null }[]) => items.map((i) => `${i.kind} ${i.symbol}`).sort();
+    const coinsOf = (items: { id: string }[]) => items.filter((i) => i.id.endsWith(':coin'));
+
+    const list = await service.getActivity(account.id, LOCAL_CHAIN_ID);
+    assert.equal(requested, `/v1/addresses/${account.address.toLowerCase()}/received?limit=50`);
+    assert.equal(list.receivedUnavailable, false);
+    assert.deepEqual(kinds(list.items), ['receive ETH', 'receive TST', 'send ETH']);
+    assert.deepEqual(coinsOf(list.items), [
+      {
+        id: `${LOCAL_CHAIN_ID}:${hash}:coin`,
+        kind: 'receive',
+        status: 'confirmed',
+        timestamp: 1_700_000_000_000,
+        amount: '1.25',
+        symbol: 'ETH',
+        counterparty: funded.address,
+        hash,
+      },
+    ]);
+
+    // Anything off in the answer drops all of it and shows the notice; the rest stays.
+    for (const bad of [
+      { ...(answer as object), chainId: 1 },
+      { chainId: LOCAL_CHAIN_ID, transfers: [{ ...transfer, value: '1.5' }] },
+      { chainId: LOCAL_CHAIN_ID, transfers: [{ ...transfer, value: '-1' }] },
+      { chainId: LOCAL_CHAIN_ID, transfers: [{ ...transfer, from: 'someone' }] },
+      { chainId: LOCAL_CHAIN_ID, transfers: [{ ...transfer, hash: '0x12' }] },
+      { chainId: LOCAL_CHAIN_ID, transfers: [{ ...transfer, timestamp: -1 }] },
+      { chainId: LOCAL_CHAIN_ID, transfers: Array.from({ length: 51 }, () => transfer) },
+      { chainId: LOCAL_CHAIN_ID },
+      'hello',
+    ]) {
+      answer = bad;
+      const result = await service.getActivity(account.id, LOCAL_CHAIN_ID);
+      assert.equal(result.receivedUnavailable, true, JSON.stringify(bad).slice(0, 80));
+      assert.deepEqual(kinds(result.items), ['receive TST', 'send ETH']);
+    }
+
+    // Indexer gone.
+    server.close();
+    server.closeAllConnections();
+    const offline = await service.getActivity(account.id, LOCAL_CHAIN_ID);
+    assert.equal(offline.receivedUnavailable, true);
+    assert.deepEqual(kinds(offline.items), ['receive TST', 'send ETH']);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
 });
 
 test('adds a token by contract address, sends it, and removes it from the list', async () => {

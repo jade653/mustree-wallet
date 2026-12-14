@@ -13,8 +13,9 @@
  * Balances, fees and sending go through chain.ts, which checks the chain id, addresses,
  * amounts and balance + fee before anything is signed.
  *
- * Not done yet: dApp connections and signing requests (the queue is always empty),
- * native coin received in the activity list (needs an indexer), and fiat prices.
+ * Native coin received is listed only on chains with an indexer (packages/indexer, KNOWN_INDEXERS).
+ *
+ * Not done yet: dApp connections and signing requests (the queue is always empty), and fiat prices.
  */
 import { generateMnemonic, mnemonicToSeedSync, validateMnemonic } from '@scure/bip39';
 import { wordlist } from '@scure/bip39/wordlists/english';
@@ -58,7 +59,15 @@ import {
   type TxStatus,
   type WalletStatus,
 } from '../types';
-import { BUILTIN_NETWORKS, DEFAULT_CHAIN_ID, DISCOVERY_CHAIN_IDS, KNOWN_TOKENS, type KnownToken } from './networks';
+import { fetchReceivedCoins } from './indexer';
+import {
+  BUILTIN_NETWORKS,
+  DEFAULT_CHAIN_ID,
+  DISCOVERY_CHAIN_IDS,
+  KNOWN_INDEXERS,
+  KNOWN_TOKENS,
+  type KnownToken,
+} from './networks';
 import {
   encryptVault,
   openVaultWithPassword,
@@ -77,6 +86,8 @@ export interface WalletServiceDeps {
   /** Tests point these at their own chain. Defaults: networks.ts. */
   builtinNetworks?: readonly Network[];
   knownTokens?: Record<number, readonly KnownToken[]>;
+  /** Indexer base URLs by chain id, for native coin received. Default: KNOWN_INDEXERS. */
+  indexers?: Record<number, string>;
   defaultChainId?: number;
   /** Networks discoverAccounts checks. Default: DISCOVERY_CHAIN_IDS. */
   discoveryChainIds?: readonly number[];
@@ -210,6 +221,7 @@ export class WalletService implements WalletClient {
   private readonly now: () => number;
   private readonly builtinNetworks: readonly Network[];
   private readonly knownTokens: Record<number, readonly KnownToken[]>;
+  private readonly indexers: Record<number, string>;
   private readonly defaultChainId: number;
   private readonly discoveryChainIds: readonly number[];
   /** Read-only wallet-core instances (no key inside), one per network + address. */
@@ -224,6 +236,7 @@ export class WalletService implements WalletClient {
     this.now = deps.now ?? Date.now;
     this.builtinNetworks = deps.builtinNetworks ?? BUILTIN_NETWORKS;
     this.knownTokens = deps.knownTokens ?? KNOWN_TOKENS;
+    this.indexers = deps.indexers ?? KNOWN_INDEXERS;
     this.defaultChainId = deps.defaultChainId ?? DEFAULT_CHAIN_ID;
     this.discoveryChainIds = deps.discoveryChainIds ?? DISCOVERY_CHAIN_IDS;
   }
@@ -774,15 +787,19 @@ export class WalletService implements WalletClient {
     };
   }
 
-  /** Sends made from this wallet, plus tokens received (from the node's logs). Newest first. */
+  /**
+   * Sends made from this wallet, tokens received (from the node's logs) and, where the chain has
+   * an indexer, native coin received. Newest first.
+   */
   async getActivity(accountId: string, chainId: number): Promise<ActivityList> {
     const { state } = await this.requireUnlocked();
     const account = this.findAccount(state, accountId);
     const network = this.findNetwork(state, chainId);
     const records = state.activity.filter((r) => r.accountId === accountId && r.chainId === chainId);
-    const [fresh, received] = await Promise.all([
+    const [fresh, tokens, coins] = await Promise.all([
       Promise.all(records.map((r) => this.refreshRecord(r))),
       this.receivedTokens(state, network, account.address),
+      this.receivedCoins(network, account.address),
     ]);
     const sent: ActivityItem[] = fresh.map((r) => ({
       id: r.id,
@@ -795,9 +812,31 @@ export class WalletService implements WalletClient {
       hash: r.hash,
     }));
     return {
-      items: [...sent, ...(received ?? [])].sort((a, b) => b.timestamp - a.timestamp),
-      receivedUnavailable: received === null,
+      items: [...sent, ...(tokens ?? []), ...(coins ?? [])].sort((a, b) => b.timestamp - a.timestamp),
+      receivedUnavailable: tokens === null || coins === null,
     };
+  }
+
+  /** [] when the chain has no indexer; null when it cannot be reached or answers wrongly. */
+  private async receivedCoins(network: Network, address: string): Promise<ActivityItem[] | null> {
+    const indexerUrl = this.indexers[network.chainId];
+    if (!indexerUrl) return [];
+    try {
+      const coins = await fetchReceivedCoins(indexerUrl, network.chainId, address);
+      return coins.map((c) => ({
+        // Not `${chainId}:${hash}`: a send to one's own address is listed both ways under that hash.
+        id: `${network.chainId}:${c.hash}:coin`,
+        kind: 'receive',
+        status: 'confirmed',
+        timestamp: c.timestamp,
+        amount: c.amount,
+        symbol: network.nativeSymbol,
+        counterparty: c.from,
+        hash: c.hash,
+      }));
+    } catch {
+      return null;
+    }
   }
 
   /** null when the node cannot answer (offline, or it refuses a whole-chain log query). */

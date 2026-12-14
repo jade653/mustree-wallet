@@ -98,7 +98,7 @@ const ko = {
   'activity.approve': '사용 허락',
   'activity.contract': '컨트랙트 실행',
   'activity.empty': '아직 활동이 없어요',
-  'activity.receivedUnavailable': '받은 토큰을 지금 불러오지 못했어요. 보낸 기록만 보여요.',
+  'activity.receivedUnavailable': '받은 내역을 지금 다 불러오지 못했어요. 잠시 후 다시 확인해 주세요.',
   'activity.loadFailed': '활동을 불러오지 못했어요',
 
   'receive.title': '이 주소로 받을 수 있어요',
@@ -302,7 +302,7 @@ const en: Record<StringKey, string> = {
   'activity.approve': 'Approval',
   'activity.contract': 'Contract call',
   'activity.empty': 'No activity yet',
-  'activity.receivedUnavailable': "Couldn't load received tokens right now. Only sends are shown.",
+  'activity.receivedUnavailable': "Couldn't load everything you received right now. Check again shortly.",
   'activity.loadFailed': "Couldn't load activity",
 
   'receive.title': 'Receive to this address',

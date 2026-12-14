@@ -1,0 +1,23 @@
+{
+  "name": "@mustree/indexer",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Lists the native coin each address received on an EVM chain, for the wallet's activity list (the node cannot answer that itself)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "tsx": "4.23.15",
+    "viem": "2.58.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "6.0.3"
+  }
+}

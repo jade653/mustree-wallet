@@ -8,7 +8,7 @@
     "apps/*"
   ],
   "scripts": {
-    "test": "npm run test --workspace @mustree/wallet-core",
+    "test": "npm run test --workspace @mustree/wallet-core && npm run test --workspace @mustree/indexer",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check": "npm run typecheck --workspace @mustree/wallet-core && npm run check --workspace @mustree/wallet-extension",
     "build": "npm run build --workspace @mustree/wallet-extension",

@@ -107,7 +107,7 @@ docs/screens/              스크린샷 (ko 전체, en 일부)
 | 상태·잠금 | `getStatus()`, `unlock(password)`, `lock()`, `resetWallet(password)` (로그아웃: 이 기기에서 지갑 지움) |
 | 온보딩 | `createWallet({password})` → 표시할 단어, `getBackupChallenge(draftId)`, `verifyBackup(draftId, answers)`, `completeWalletCreation(draftId)`, `importWallet({words, password})` |
 | 계정·네트워크 | `getAccounts()` → `{accounts, selected}`, `selectAccount(id)`, `addAccount()` (복구 구문의 다음 계정, 메타마스크와 같은 순서), `discoverAccounts()` → `{added, complete}` (불러온 뒤 쓰던 계정 찾기), `getNetworks()` → `{networks, selected}`, `selectNetwork(chainId)`, `addNetwork(input)`, `removeNetwork(chainId)` |
-| 자산 | `getPortfolio(accountId, chainId)`, `getActivity(accountId, chainId)` → `{items, receivedUnavailable}` (보낸 것 + 받은 토큰), `lookupToken(accountId, chainId, contract)`, `addToken(chainId, contract)`, `getCustomTokens(chainId)`, `removeToken(chainId, contract)` |
+| 자산 | `getPortfolio(accountId, chainId)`, `getActivity(accountId, chainId)` → `{items, receivedUnavailable}` (보낸 것 + 받은 토큰 + 인덱서가 있는 체인에서 받은 코인), `lookupToken(accountId, chainId, contract)`, `addToken(chainId, contract)`, `getCustomTokens(chainId)`, `removeToken(chainId, contract)` |
 | 보내기 | `reviewSend(draft)` → `TransactionReview`, `submitSend(draft)` → `{txId, hash}`, `getTransactionStatus(txId)` → `{state, hash}` |
 | dApp 요청 | `getPendingRequests()` (오래된 순), `resolveRequest(id, decision)` |
 | 연결 사이트 | `getConnectedSites()`, `disconnectSite(origin)` |
@@ -122,7 +122,7 @@ docs/screens/              스크린샷 (ko 전체, en 일부)
 ## 다음 단계
 
 1. **dApp 연결** — 콘텐츠 스크립트로 provider를 주입하고, 사이트 요청을 background의 요청 큐(`getPendingRequests`)에 넣어 별도 팝업 창의 `/approval` 화면을 엽니다. 추가하면 `check-no-network`의 manifest 검사(`content_scripts` 금지)를 함께 고쳐야 합니다.
-2. **받은 코인 내역** — 활동 목록에 보낸 것과 받은 토큰은 나옵니다. 받은 코인(MST)까지 보려면 인덱서(익스플로러 API 등)가 필요합니다.
+2. **받은 코인 내역** — 인덱서(`packages/indexer`)는 만들었습니다. Mustree 인덱서를 https로 배포하고 `packages/wallet-core/src/service/networks.ts`의 `KNOWN_INDEXERS`에 주소를 넣으면 받은 MST도 활동에 나옵니다. CSP `connect-src https:`가 이미 허용하므로 extension 쪽 변경은 없습니다.
 3. **시세** — 법정화폐 가격이 없어 테스트넷이 아닌 네트워크의 총액은 $0.00으로 나옵니다.
 4. **계정 추가** — 지금은 구문 하나에 계정 하나(인덱스 0)입니다. `WalletClient`에 계정 추가 메서드를 넣고 다음 인덱스로 만들면 됩니다.
 5. **출시 전** — mock 폴더와 `/dev` 라우트를 실제 빌드에서 빼고, 키 보관과 background를 보안 검토합니다.

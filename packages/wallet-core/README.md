@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `@mustree/wallet-core` | **화면과 지갑 사이의 약속**: `WalletClient` 인터페이스(`src/client.ts`), 데이터 모양(`src/types.ts`), 오류 코드(`src/errors.ts`), 저장소 모양(`src/store.ts`), 메시지 전달(`src/messages.ts`), 입력 모양 검사 `isAddressShape`·`isAmountShape`(`src/validate.ts`, 입력 중 버튼 켜기용이고 최종 검사는 지갑이 함). 키·네트워크·암호화 코드가 없어 화면 코드에서 써도 안전 | 화면(UI) |
 | `@mustree/wallet-core/mock` | `MockWalletClient`: 체인 없이 가짜 데이터로 동작하는 지갑. 화면 개발·테스트용 | 화면(UI) |
-| `@mustree/wallet-core/service` | `WalletService`: 실제 지갑. 12단어 생성·불러오기, 비밀번호 암호화 보관(`vault.ts`), 잠금·자동 잠금, 로그아웃(`resetWallet`), 잔액, 토큰 추가, 보내기(거래 해시 돌려줌), 거래 상태, 활동(보낸 것 + 받은 토큰). 기본 네트워크·토큰 목록(`networks.ts`) | 앱의 지갑 쪽, extension background. **화면 코드에서 import 금지** |
+| `@mustree/wallet-core/service` | `WalletService`: 실제 지갑. 12단어 생성·불러오기, 비밀번호 암호화 보관(`vault.ts`), 잠금·자동 잠금, 로그아웃(`resetWallet`), 잔액, 토큰 추가, 보내기(거래 해시 돌려줌), 거래 상태, 활동(보낸 것 + 받은 토큰 + 인덱서가 있는 체인에서 받은 코인). 기본 네트워크·토큰·인덱서 목록(`networks.ts`) | 앱의 지갑 쪽, extension background. **화면 코드에서 import 금지** |
 | `@mustree/wallet-core/chain` | 체인 접근(`src/chain.ts`): 체인 ID 확인, 주소·수량 검사, 잔액, 수수료 견적, 코인·토큰 전송, 거래 상태 | `WalletService`, CLI |
 
 - 비수탁: 키는 이용자 기기에서만 만들어지고, 비밀번호로 암호화해 `Store`에 저장됩니다. 서버로 보내는 것은 서명된 거래뿐입니다.
@@ -39,12 +39,12 @@ npm run wallet -- status <거래 해시>
 | 파일 | 내용 |
 | --- | --- |
 | `src/client.ts`, `types.ts`, `errors.ts`, `store.ts`, `messages.ts`, `validate.ts` | 화면과 지갑 사이의 약속 (`src/index.ts`가 내보냄) |
-| `src/service/` | `WalletService`(실제 지갑), `vault.ts`(암호화), `networks.ts`(기본 네트워크·토큰) |
+| `src/service/` | `WalletService`(실제 지갑), `vault.ts`(암호화), `networks.ts`(기본 네트워크·토큰·인덱서), `indexer.ts`(인덱서에서 받은 코인 읽기, 응답을 항목마다 검사) |
 | `src/mock/` | `MockWalletClient`와 가짜 데이터, 가짜 dApp 요청, 개발 도구 |
 | `src/chain.ts` | 체인 접근. `createWallet()`이 `getBalance`, `getTokenBalance`, `quoteCoin`·`quoteToken`(보내지 않고 검사와 최대 수수료만), `sendCoin`, `sendToken`, `waitForTx`, `checkTx`(기다리지 않고 상태만), `getTokenInfo`, `getIncomingTokenTransfers`(노드 로그에서 받은 토큰 읽기)를 돌려줍니다 |
 | `src/cli.ts` | 명령줄 창구. `.env`를 읽어 지갑을 만들고 위 함수를 부릅니다 |
 | `test/chain.test.ts` | `chain.ts`를 로컬 체인(hardhat node)에서 실제 전송으로 검증 |
-| `test/service.test.ts` | `WalletService`를 로컬 체인에서 검증: 생성·백업 확인, 저장소에 구문·비밀번호 없음, 잠금·자동 잠금, 로그아웃, 보내기, 토큰 추가, 활동(보낸 것·받은 토큰), 메시지 계층 |
+| `test/service.test.ts` | `WalletService`를 로컬 체인에서 검증: 생성·백업 확인, 저장소에 구문·비밀번호 없음, 잠금·자동 잠금, 로그아웃, 보내기, 토큰 추가, 활동(보낸 것·받은 토큰·인덱서의 받은 코인, 인덱서가 틀리게 답하거나 꺼졌을 때), 메시지 계층 |
 | `test/local-chain.ts` | 체인 실행과 테스트 토큰 배포 도우미 |
 | `scripts/devchain.ts` | extension을 직접 써 볼 때 쓰는 로컬 체인(8545 포트) |
 
@@ -57,7 +57,11 @@ npm run wallet -- status <거래 해시>
 
 `transfer()`가 값을 돌려주지 않는 토큰(USDT 방식)도 보낼 수 있습니다.
 
-받은 내역: 토큰은 서버 없이 노드의 `Transfer` 로그(`eth_getLogs`, 받는 사람 = 내 주소)로 읽습니다. 목록에 있는 토큰만 보이고, 노드가 거절하면 빈 목록으로 넘어갑니다. 코인(MST)을 받은 내역은 로그가 없어 인덱서가 있어야 합니다.
+받은 내역:
+
+- 토큰: 서버 없이 노드의 `Transfer` 로그(`eth_getLogs`, 받는 사람 = 내 주소)로 읽습니다. 목록에 있는 토큰만 보입니다.
+- 코인(MST 등): 그냥 보낸 코인은 로그를 남기지 않아 노드에 물어볼 수 없습니다. 인덱서([`packages/indexer`](../indexer/README.md))가 블록을 전부 읽어 두고, `networks.ts`의 `KNOWN_INDEXERS`에 주소가 있는 체인에서만 활동에 나옵니다. 아직 비어 있습니다(Mustree 인덱서 배포 후 추가).
+- 둘 중 하나라도 못 읽으면 `receivedUnavailable: true`가 되고 화면은 안내 문구를 띄웁니다. 보낸 것과 읽은 것은 그대로 나옵니다.
 
 ## 테스트
 

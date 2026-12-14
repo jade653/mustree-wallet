@@ -155,7 +155,7 @@ export const ko = {
     emptyTokensDesc: '이 네트워크에서 가진 자산이 없습니다. 받기에서 주소를 확인하세요.',
     emptyActivityTitle: '활동 내역이 없습니다',
     emptyActivityDesc: '보내거나 받은 내역이 여기에 표시됩니다.',
-    receivedUnavailable: '받은 토큰 내역을 불러오지 못했습니다. 보낸 내역만 표시합니다.',
+    receivedUnavailable: '받은 내역을 모두 불러오지 못했습니다. 잠시 후 다시 확인해 주세요.',
     addToken: '토큰 추가',
   },
   tokens: {
