@@ -17,6 +17,7 @@ import { ReceiveScreen } from '../screens/send/ReceiveScreen';
 import { SendAmountScreen } from '../screens/send/SendAmountScreen';
 import { SendResultScreen } from '../screens/send/SendResultScreen';
 import { SendReviewScreen } from '../screens/send/SendReviewScreen';
+import { ScanQrScreen } from '../screens/send/ScanQrScreen';
 import { SendToScreen } from '../screens/send/SendToScreen';
 import { ResetScreen } from '../screens/settings/ResetScreen';
 import { RevealScreen } from '../screens/settings/RevealScreen';
@@ -79,6 +80,7 @@ export function RootNavigator() {
           <Stack.Screen name="Receive" component={ReceiveScreen} />
           <Stack.Screen name="AddToken" component={AddTokenScreen} />
           <Stack.Screen name="SendTo" component={SendToScreen} />
+          <Stack.Screen name="ScanQr" component={ScanQrScreen} options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="SendAmount" component={SendAmountScreen} />
           <Stack.Screen name="SendReview" component={SendReviewScreen} />
           <Stack.Screen name="SendResult" component={SendResultScreen} options={{ gestureEnabled: false }} />

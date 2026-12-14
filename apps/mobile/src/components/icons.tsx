@@ -266,3 +266,43 @@ export function WTokenMark({ size = 40, id = 'w' }: { size?: number; id?: string
     </Svg>
   );
 }
+
+/** Not in Figma: QR scan button in the recipient field. Corners of a viewfinder around a small QR. */
+export function ScanIcon({ size = 20, color = colors.primarySoft }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+      <Rect x={7.5} y={7.5} width={3.5} height={3.5} rx={0.6} stroke={color} strokeWidth={1.6} />
+      <Rect x={13} y={7.5} width={3.5} height={3.5} rx={0.6} stroke={color} strokeWidth={1.6} />
+      <Rect x={7.5} y={13} width={3.5} height={3.5} rx={0.6} stroke={color} strokeWidth={1.6} />
+      <Path d="M13 13h1.5v1.5H13zM15.5 15.5H17V17h-1.5z" fill={color} />
+    </Svg>
+  );
+}
+
+export function CloseIcon({ size = 20, color = colors.text }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="m6 6 12 12M6 18 18 6" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+export function ImageIcon({ size = 24, color = colors.text }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={3} y={3} width={18} height={18} rx={4} stroke={color} strokeWidth={1.7} />
+      <Circle cx={8.5} cy={8.5} r={1.5} stroke={color} strokeWidth={1.5} />
+      <Path d="m3 16 5-5 4 4 4-4 5 5" stroke={color} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+export function KeyboardIcon({ size = 24, color = colors.text }: IconProps) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={2} y={5} width={20} height={14} rx={3} stroke={color} strokeWidth={1.7} />
+      <Path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12h.01M10 12h.01M14 12h.01M18 12h.01M8 15h8" stroke={color} strokeWidth={1.9} strokeLinecap="round" />
+    </Svg>
+  );
+}

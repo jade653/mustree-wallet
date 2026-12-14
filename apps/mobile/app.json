@@ -29,6 +29,18 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-font", "expo-localization", "react-native-quick-crypto"]
+    "plugins": [
+      "expo-font",
+      "expo-localization",
+      "react-native-quick-crypto",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "받는 사람의 지갑 주소 QR을 찍으려고 카메라를 써요.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
+    ]
   }
 }

@@ -22,7 +22,9 @@ export type RootStackParamList = {
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   Receive: undefined;
   AddToken: undefined;
-  SendTo: { tokenId?: string } | undefined;
+  /** `to` and `scanId` come back from ScanQr: a new scanId fills the field even with the same address. */
+  SendTo: { tokenId?: string; to?: string; scanId?: number } | undefined;
+  ScanQr: { tokenId?: string } | undefined;
   SendAmount: { to: string; tokenId?: string };
   SendReview: { draft: SendDraft };
   SendResult: { txId: string };

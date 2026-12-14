@@ -18,5 +18,5 @@ export {
   type WalletResponse,
 } from './messages';
 export type { Store } from './store';
-export { isAddressShape, isAmountShape } from './validate';
+export { isAddressShape, isAmountShape, parseRecipientQr, type ScannedRecipient } from './validate';
 export * from './types';
