@@ -2,6 +2,7 @@
 // Settings come from the environment (or a .env file in the working folder); see README.md.
 import { existsSync } from 'node:fs';
 import { createApi } from './api.ts';
+import { AlreadyRunning, lockDatabase } from './lock.ts';
 import { Store } from './store.ts';
 import { Indexer } from './sync.ts';
 
@@ -32,6 +33,16 @@ const config = {
 };
 
 const log = (line: string) => process.stdout.write(`${new Date().toISOString()} ${line}\n`);
+
+let unlock: () => void;
+try {
+  unlock = lockDatabase(config.dbPath);
+} catch (error) {
+  if (!(error instanceof AlreadyRunning)) throw error;
+  log(`not starting: ${error.message}`);
+  process.exit(1);
+}
+process.on('exit', () => unlock()); // also when startup fails below
 
 const store = new Store(config.dbPath);
 const indexer = new Indexer(store, config);
@@ -86,4 +97,5 @@ while (!stop.signal.aborted) {
 
 await new Promise<void>((resolve) => server.close(() => resolve()));
 store.close();
+unlock();
 log('stopped');

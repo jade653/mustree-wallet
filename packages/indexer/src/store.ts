@@ -42,14 +42,21 @@ CREATE INDEX IF NOT EXISTS coin_transfers_to ON coin_transfers (to_addr, block D
 CREATE INDEX IF NOT EXISTS coin_transfers_block ON coin_transfers (block);
 `;
 
+/** How long a write waits for another connection's write lock before failing. */
+export const BUSY_TIMEOUT_MS = 5000;
+
 export class Store {
   private readonly db: DatabaseSync;
 
-  /** `path` is a file (its folder is created) or ':memory:'. */
-  constructor(path: string) {
+  /**
+   * `path` is a file (its folder is created) or ':memory:'. Only this process writes to it
+   * (see lock.ts). WAL lets other connections read while it writes; if one holds a write lock
+   * (say, someone editing with the sqlite3 shell), writes here wait `busyTimeoutMs` and then fail.
+   */
+  constructor(path: string, busyTimeoutMs = BUSY_TIMEOUT_MS) {
     if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
     this.db = new DatabaseSync(path);
-    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;');
+    this.db.exec(`PRAGMA busy_timeout = ${Math.trunc(busyTimeoutMs)}; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;`);
     this.db.exec(SCHEMA);
   }
 
