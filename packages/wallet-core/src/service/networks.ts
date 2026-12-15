@@ -54,9 +54,11 @@ export interface KnownToken {
 
 /** ERC-20 tokens shown on each network. Balances are read from the chain. */
 export const KNOWN_TOKENS: Record<number, readonly KnownToken[]> = {
-  // Wrapped MST. On-chain symbol and name are both "wMST", 0 decimals.
   [MUSTREE.chainId]: [
+    // Wrapped MST. On-chain symbol and name are both "wMST", 0 decimals.
     { symbol: 'wMST', name: 'Wrapped MST', contract: '0x2AFfEB7a958851645092CCe8dE9d2dbC88F2ADf1' },
+    // 18 decimals.
+    { symbol: 'FT', name: 'Foundation Talent', contract: '0xcbcf6eFF5fe23f5F658316568C765B830dF6f327' },
   ],
   // Circle's test USDC (faucet.circle.com).
   [SEPOLIA.chainId]: [
